@@ -21,6 +21,72 @@ interface CredentialOption {
     name: string;
 }
 
+const CANDIDATE_KEY_RE = /^[a-z0-9_]{2,24}$/;
+
+/** Normalize arbitrary input into a valid candidate key: lowercase, non-[a-z0-9_] -> _, <= 24 chars. */
+function slugCandidateKey(raw: string): string {
+    return raw
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 24);
+}
+
+const REASONING_OPTIONS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
+type ReasoningEffort = (typeof REASONING_OPTIONS)[number];
+
+function normalizeReasoning(raw: unknown): ReasoningEffort {
+    const val = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+    return (REASONING_OPTIONS as readonly string[]).includes(val) ? (val as ReasoningEffort) : "medium";
+}
+
+function reasoningOptionLabel(value: ReasoningEffort): string {
+    switch (value) {
+        case "none":
+            return _t("qing|reasoning_opt_none");
+        case "minimal":
+            return _t("qing|reasoning_opt_minimal");
+        case "low":
+            return _t("qing|reasoning_opt_low");
+        case "medium":
+            return _t("qing|reasoning_opt_medium");
+        case "high":
+            return _t("qing|reasoning_opt_high");
+        case "xhigh":
+            return _t("qing|reasoning_opt_xhigh");
+        case "max":
+            return _t("qing|reasoning_opt_max");
+        case "ultra":
+            return _t("qing|reasoning_opt_ultra");
+    }
+}
+
+function reasoningShortLabel(raw: unknown): string | null {
+    const val = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+    if (!val || val === "medium" || !(REASONING_OPTIONS as readonly string[]).includes(val)) {
+        return null;
+    }
+    switch (val as ReasoningEffort) {
+        case "none":
+            return _t("qing|reasoning_short_none");
+        case "minimal":
+            return _t("qing|reasoning_short_minimal");
+        case "low":
+            return _t("qing|reasoning_short_low");
+        case "medium":
+            return null;
+        case "high":
+            return _t("qing|reasoning_short_high");
+        case "xhigh":
+            return _t("qing|reasoning_short_xhigh");
+        case "max":
+            return _t("qing|reasoning_short_max");
+        case "ultra":
+            return _t("qing|reasoning_short_ultra");
+    }
+}
+
 /**
  * Filter credential items to key/token/secret-like entries without truncation.
  * Matches mobile 1.21.28 so tokens like CF2_PAGES_TOKEN or comfy-token are included.
@@ -41,10 +107,12 @@ const CredentialSelector: React.FC<{
     onUseNewEnvChange: (value: boolean) => void;
     newEnvValue: string;
     onNewEnvValueChange: (value: string) => void;
+    newEnvError?: string;
     creds: CredentialOption[];
     credQuery: string;
     onCredQueryChange: (value: string) => void;
     inputStyle: React.CSSProperties;
+    dangerColor?: string;
 }> = ({
     keyEnv,
     onKeyEnvChange,
@@ -52,10 +120,12 @@ const CredentialSelector: React.FC<{
     onUseNewEnvChange,
     newEnvValue,
     onNewEnvValueChange,
+    newEnvError,
     creds,
     credQuery,
     onCredQueryChange,
     inputStyle,
+    dangerColor,
 }): React.ReactNode => {
     const p = palette();
     const queryUpper = credQuery.trim().toUpperCase();
@@ -150,10 +220,16 @@ const CredentialSelector: React.FC<{
                         <input
                             type="password"
                             aria-label={_t("qing|cred_new_env_value")}
+                            aria-invalid={Boolean(newEnvError)}
                             value={newEnvValue}
                             onChange={(e) => onNewEnvValueChange(e.target.value)}
-                            style={inputStyle}
+                            style={newEnvError ? { ...inputStyle, borderColor: dangerColor ?? p.danger } : inputStyle}
                         />
+                        {newEnvError && (
+                            <div role="alert" style={{ fontSize: 11, color: dangerColor ?? p.danger, marginTop: 3 }}>
+                                {newEnvError}
+                            </div>
+                        )}
                     </div>
                 </>
             )}
@@ -192,14 +268,29 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
     const [editKeyEnvVal, setEditKeyEnvVal] = useState("");
     const [editUseNewEnv, setEditUseNewEnv] = useState(false);
     const [editNewEnvVal, setEditNewEnvVal] = useState("");
+    const [editReasoning, setEditReasoning] = useState<ReasoningEffort>("medium");
+    const [editFieldErrors, setEditFieldErrors] = useState<{ model?: string; baseUrl?: string; newEnv?: string }>({});
     const [adding, setAdding] = useState(false);
     const [nk, setNk] = useState("");
     const [nl, setNl] = useState("");
     const [nm, setNm] = useState("");
     const [nb, setNb] = useState("");
     const [ne, setNe] = useState("");
+    const [addReasoning, setAddReasoning] = useState<ReasoningEffort>("medium");
     const [addUseNewEnv, setAddUseNewEnv] = useState(false);
     const [addNewEnvVal, setAddNewEnvVal] = useState("");
+    const [addFieldErrors, setAddFieldErrors] = useState<{
+        key?: string;
+        model?: string;
+        baseUrl?: string;
+        newEnv?: string;
+    }>({});
+    const [toast, setToast] = useState<string | null>(null);
+    const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const addTopRef = useRef<HTMLDivElement | null>(null);
+    const addCredRef = useRef<HTMLDivElement | null>(null);
+    const editTopRef = useRef<HTMLDivElement | null>(null);
+    const editCredRef = useRef<HTMLDivElement | null>(null);
     const [creds, setCreds] = useState<CredentialOption[]>([]);
     const [credQuery, setCredQuery] = useState("");
     const [tick, setTick] = useState(0);
@@ -240,6 +331,31 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             generation.current++;
         };
     }, [load, tick]);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimer.current) clearTimeout(toastTimer.current);
+        };
+    }, []);
+
+    const showFloatingToast = (message: string): void => {
+        // 弹出前主动失焦输入框，避免悬浮提示与输入焦点互相干扰
+        if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
+        if (toastTimer.current) clearTimeout(toastTimer.current);
+        setToast(message);
+        toastTimer.current = setTimeout(() => {
+            setToast(null);
+            toastTimer.current = null;
+        }, 3000);
+    };
+
+    const scrollToError = (ref: React.RefObject<HTMLDivElement | null>): void => {
+        requestAnimationFrame(() => {
+            ref.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+        });
+    };
 
     const changePersona = (id: string): void => {
         setPersona(id);
@@ -286,21 +402,47 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
     };
 
     const addOne = async (): Promise<void> => {
-        if (!nk.trim() || !nm.trim() || !nb.trim()) {
-            setError(_t("qing|text_7f192585"));
+        const model = nm.trim();
+        const baseUrl = nb.trim();
+
+        // 标识是内部唯一键，非法或留空时自动按模型 ID 规整并回填（如 kimi-k3 -> kimi_k3）
+        let key = nk.trim();
+        let errKey: string | undefined;
+        if (!CANDIDATE_KEY_RE.test(key)) {
+            const auto = slugCandidateKey(model);
+            if (CANDIDATE_KEY_RE.test(auto)) {
+                key = auto;
+                setNk(auto);
+            } else {
+                errKey = _t("qing|candidate_err_key");
+            }
+        }
+
+        const errModel = !model ? _t("qing|candidate_err_model") : undefined;
+        const errBaseUrl = !baseUrl
+            ? _t("qing|candidate_err_base_url_empty")
+            : !/^https?:\/\//i.test(baseUrl)
+              ? _t("qing|candidate_err_base_url_scheme")
+              : undefined;
+        const errNewEnv = addUseNewEnv && !addNewEnvVal.trim() ? _t("qing|cred_new_env_required") : undefined;
+
+        setAddFieldErrors({ key: errKey, model: errModel, baseUrl: errBaseUrl, newEnv: errNewEnv });
+        if (errKey || errModel || errBaseUrl || errNewEnv) {
+            const message = errKey || errModel || errBaseUrl || errNewEnv!;
+            showFloatingToast(message);
+            scrollToError(errNewEnv && !errKey && !errModel && !errBaseUrl ? addCredRef : addTopRef);
             return;
         }
-        if (addUseNewEnv && !addNewEnvVal.trim()) {
-            setError(_t("qing|cred_new_env_required"));
-            return;
-        }
+
         setBusy("add");
+        setError(null);
         try {
             const payload: Record<string, unknown> = {
-                key: nk.trim(),
-                label: nl.trim() || nk.trim(),
-                model: nm.trim(),
-                base_url: nb.trim(),
+                key,
+                label: nl.trim() || key,
+                model,
+                base_url: baseUrl,
+                reasoning_effort: addReasoning,
                 key_env: ne.trim() || undefined,
                 scope: "persona",
             };
@@ -313,13 +455,17 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             setNm("");
             setNb("");
             setNe("");
+            setAddReasoning("medium");
             setAddUseNewEnv(false);
             setAddNewEnvVal("");
+            setAddFieldErrors({});
             setCredQuery("");
             setAdding(false);
             await load();
         } catch (e) {
-            setError(_t("qing|text_3d845429", { v0: (e as Error).message }));
+            const msg = _t("qing|text_3d845429", { v0: (e as Error).message });
+            setError(msg);
+            showFloatingToast(msg);
         }
         setBusy(null);
     };
@@ -345,18 +491,29 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
         setEditModelVal(c.model || "");
         setEditBaseVal(c.base_url || "");
         setEditKeyEnvVal(c.key_env || "");
+        setEditReasoning(normalizeReasoning(c.reasoning_effort));
         setEditUseNewEnv(false);
         setEditNewEnvVal("");
+        setEditFieldErrors({});
         setCredQuery("");
     };
 
     const saveEditCandidate = async (c: any): Promise<void> => {
-        if (!editModelVal.trim() || !editBaseVal.trim()) {
-            setError(_t("qing|text_7f192585"));
-            return;
-        }
-        if (editUseNewEnv && !editNewEnvVal.trim()) {
-            setError(_t("qing|cred_new_env_required"));
+        const model = editModelVal.trim();
+        const baseUrl = editBaseVal.trim();
+        const errModel = !model ? _t("qing|candidate_err_model") : undefined;
+        const errBaseUrl = !baseUrl
+            ? _t("qing|candidate_err_base_url_empty")
+            : !/^https?:\/\//i.test(baseUrl)
+              ? _t("qing|candidate_err_base_url_scheme")
+              : undefined;
+        const errNewEnv = editUseNewEnv && !editNewEnvVal.trim() ? _t("qing|cred_new_env_required") : undefined;
+
+        setEditFieldErrors({ model: errModel, baseUrl: errBaseUrl, newEnv: errNewEnv });
+        if (errModel || errBaseUrl || errNewEnv) {
+            const message = errModel || errBaseUrl || errNewEnv!;
+            showFloatingToast(message);
+            scrollToError(errNewEnv && !errModel && !errBaseUrl ? editCredRef : editTopRef);
             return;
         }
         setBusy(`edit:${c.key}`);
@@ -364,10 +521,11 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
         try {
             const fields: Record<string, unknown> = {
                 label: editLabelVal.trim() || c.key,
-                model: editModelVal.trim(),
-                base_url: editBaseVal.trim(),
+                model,
+                base_url: baseUrl,
                 key_env: editKeyEnvVal.trim() || undefined,
                 api_mode: c.api_mode || "chat_completions",
+                reasoning_effort: editReasoning,
             };
             if (editUseNewEnv) {
                 fields.new_env_value = editNewEnvVal.trim();
@@ -376,9 +534,12 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             setEditingKey(null);
             setEditUseNewEnv(false);
             setEditNewEnvVal("");
+            setEditFieldErrors({});
             await load();
         } catch (e) {
-            setError(_t("qing|text_2ecda40c", { v0: (e as Error).message }));
+            const msg = _t("qing|text_2ecda40c", { v0: (e as Error).message });
+            setError(msg);
+            showFloatingToast(msg);
         }
         setBusy(null);
     };
@@ -627,37 +788,144 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                     )}
                     {adding && (
                         <Card style={{ marginBottom: 12, borderColor: p.divider }}>
-                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                                {[
-                                    [_t("qing|text_66e7500a"), nk, setNk, "dso"],
-                                    [_t("qing|text_daede988"), nl, setNl, _t("qing|text_8c719ba1")],
-                                    [_t("qing|text_c98e118e"), nm, setNm, "deepseek-flash"],
-                                    [_t("qing|text_52fff168"), nb, setNb, "https://api.deepseek.com/v1"],
-                                ].map(([label, val, set, ph]: any) => (
-                                    <div key={label}>
-                                        <div style={{ fontSize: 11, color: p.textDim, marginBottom: 3 }}>{label}</div>
-                                        <input
-                                            aria-label={label}
-                                            value={val}
-                                            onChange={(e) => set(e.target.value)}
-                                            placeholder={ph}
-                                            style={inputStyle}
-                                        />
+                            <div ref={addTopRef} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                                <div>
+                                    <div style={{ fontSize: 11, color: p.textDim, marginBottom: 3 }}>
+                                        {_t("qing|text_66e7500a")}
                                     </div>
-                                ))}
+                                    <input
+                                        aria-label={_t("qing|text_66e7500a")}
+                                        aria-invalid={Boolean(addFieldErrors.key)}
+                                        value={nk}
+                                        onChange={(e) => {
+                                            setNk(e.target.value);
+                                            if (addFieldErrors.key) {
+                                                setAddFieldErrors((prev) => ({ ...prev, key: undefined }));
+                                            }
+                                        }}
+                                        placeholder="kimi_k3"
+                                        style={
+                                            addFieldErrors.key ? { ...inputStyle, borderColor: p.danger } : inputStyle
+                                        }
+                                    />
+                                    <div style={{ fontSize: 10.5, color: p.textDim, marginTop: 3 }}>
+                                        {_t("qing|candidate_key_helper")}
+                                    </div>
+                                    {addFieldErrors.key && (
+                                        <div role="alert" style={{ fontSize: 11, color: p.danger, marginTop: 2 }}>
+                                            {addFieldErrors.key}
+                                        </div>
+                                    )}
+                                </div>
+                                <div>
+                                    <div style={{ fontSize: 11, color: p.textDim, marginBottom: 3 }}>
+                                        {_t("qing|text_daede988")}
+                                    </div>
+                                    <input
+                                        aria-label={_t("qing|text_daede988")}
+                                        value={nl}
+                                        onChange={(e) => setNl(e.target.value)}
+                                        placeholder={_t("qing|text_8c719ba1")}
+                                        style={inputStyle}
+                                    />
+                                </div>
+                                <div>
+                                    <div style={{ fontSize: 11, color: p.textDim, marginBottom: 3 }}>
+                                        {_t("qing|text_c98e118e")}
+                                    </div>
+                                    <input
+                                        aria-label={_t("qing|text_c98e118e")}
+                                        aria-invalid={Boolean(addFieldErrors.model)}
+                                        value={nm}
+                                        onChange={(e) => {
+                                            setNm(e.target.value);
+                                            if (addFieldErrors.model) {
+                                                setAddFieldErrors((prev) => ({ ...prev, model: undefined }));
+                                            }
+                                        }}
+                                        placeholder="deepseek-flash"
+                                        style={
+                                            addFieldErrors.model ? { ...inputStyle, borderColor: p.danger } : inputStyle
+                                        }
+                                    />
+                                    {addFieldErrors.model && (
+                                        <div role="alert" style={{ fontSize: 11, color: p.danger, marginTop: 3 }}>
+                                            {addFieldErrors.model}
+                                        </div>
+                                    )}
+                                </div>
+                                <div>
+                                    <div style={{ fontSize: 11, color: p.textDim, marginBottom: 3 }}>
+                                        {_t("qing|text_52fff168")}
+                                    </div>
+                                    <input
+                                        aria-label={_t("qing|text_52fff168")}
+                                        aria-invalid={Boolean(addFieldErrors.baseUrl)}
+                                        value={nb}
+                                        onChange={(e) => {
+                                            setNb(e.target.value);
+                                            if (addFieldErrors.baseUrl) {
+                                                setAddFieldErrors((prev) => ({ ...prev, baseUrl: undefined }));
+                                            }
+                                        }}
+                                        placeholder="https://api.deepseek.com/v1"
+                                        style={
+                                            addFieldErrors.baseUrl
+                                                ? { ...inputStyle, borderColor: p.danger }
+                                                : inputStyle
+                                        }
+                                    />
+                                    {addFieldErrors.baseUrl && (
+                                        <div role="alert" style={{ fontSize: 11, color: p.danger, marginTop: 3 }}>
+                                            {addFieldErrors.baseUrl}
+                                        </div>
+                                    )}
+                                </div>
+                                <div style={{ gridColumn: "1 / -1" }}>
+                                    <div style={{ fontSize: 11, color: p.textDim, marginBottom: 3 }}>
+                                        {_t("qing|reasoning_label")}
+                                    </div>
+                                    <select
+                                        aria-label={_t("qing|reasoning_label")}
+                                        value={addReasoning}
+                                        onChange={(e) => setAddReasoning(normalizeReasoning(e.target.value))}
+                                        style={inputStyle}
+                                    >
+                                        {REASONING_OPTIONS.map((opt) => (
+                                            <option key={opt} value={opt}>
+                                                {reasoningOptionLabel(opt)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <div style={{ fontSize: 10.5, color: p.textDim, marginTop: 3, lineHeight: 1.45 }}>
+                                        {_t("qing|reasoning_helper")}
+                                    </div>
+                                </div>
                             </div>
-                            <div style={{ marginTop: 8 }}>
+                            <div ref={addCredRef} style={{ marginTop: 8 }}>
                                 <CredentialSelector
                                     keyEnv={ne}
                                     onKeyEnvChange={setNe}
                                     useNewEnv={addUseNewEnv}
-                                    onUseNewEnvChange={setAddUseNewEnv}
+                                    onUseNewEnvChange={(v) => {
+                                        setAddUseNewEnv(v);
+                                        if (!v && addFieldErrors.newEnv) {
+                                            setAddFieldErrors((prev) => ({ ...prev, newEnv: undefined }));
+                                        }
+                                    }}
                                     newEnvValue={addNewEnvVal}
-                                    onNewEnvValueChange={setAddNewEnvVal}
+                                    onNewEnvValueChange={(v) => {
+                                        setAddNewEnvVal(v);
+                                        if (addFieldErrors.newEnv) {
+                                            setAddFieldErrors((prev) => ({ ...prev, newEnv: undefined }));
+                                        }
+                                    }}
+                                    newEnvError={addFieldErrors.newEnv}
                                     creds={creds}
                                     credQuery={credQuery}
                                     onCredQueryChange={setCredQuery}
                                     inputStyle={inputStyle}
+                                    dangerColor={p.danger}
                                 />
                             </div>
                             <div style={{ marginTop: 10 }}>
@@ -679,6 +947,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                             const active = c.is_current || c.key === cur.key;
                             const selected = selectedKey === c.key;
                             const editing = editingKey === c.key;
+                            const reasoningBadge = reasoningShortLabel(c.reasoning_effort);
                             return (
                                 <Card
                                     key={c.key}
@@ -724,6 +993,19 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                         }}
                                                     >
                                                         {_t("qing|text_fa48e893")}
+                                                    </span>
+                                                )}
+                                                {reasoningBadge && (
+                                                    <span
+                                                        style={{
+                                                            font: "var(--cpd-font-body-xs-regular)",
+                                                            color: p.textDim,
+                                                            border: `1px solid ${p.divider}`,
+                                                            padding: "1px 6px",
+                                                            borderRadius: 4,
+                                                        }}
+                                                    >
+                                                        {_t("qing|reasoning_badge", { v0: reasoningBadge })}
                                                     </span>
                                                 )}
                                             </div>
@@ -864,6 +1146,10 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                     </span>
                                                 </>
                                             )}
+                                            <span>{_t("qing|reasoning_label")}</span>
+                                            <span style={{ color: p.text }}>
+                                                {reasoningOptionLabel(normalizeReasoning(c.reasoning_effort))}
+                                            </span>
                                         </div>
                                     )}
                                     {editing && (
@@ -879,7 +1165,10 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                 gap: 8,
                                             }}
                                         >
-                                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                                            <div
+                                                ref={editTopRef}
+                                                style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}
+                                            >
                                                 <div>
                                                     <div
                                                         style={{
@@ -909,10 +1198,31 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                     </div>
                                                     <input
                                                         aria-label={_t("qing|text_c98e118e")}
+                                                        aria-invalid={Boolean(editFieldErrors.model)}
                                                         value={editModelVal}
-                                                        onChange={(e) => setEditModelVal(e.target.value)}
-                                                        style={inputStyle}
+                                                        onChange={(e) => {
+                                                            setEditModelVal(e.target.value);
+                                                            if (editFieldErrors.model) {
+                                                                setEditFieldErrors((prev) => ({
+                                                                    ...prev,
+                                                                    model: undefined,
+                                                                }));
+                                                            }
+                                                        }}
+                                                        style={
+                                                            editFieldErrors.model
+                                                                ? { ...inputStyle, borderColor: p.danger }
+                                                                : inputStyle
+                                                        }
                                                     />
+                                                    {editFieldErrors.model && (
+                                                        <div
+                                                            role="alert"
+                                                            style={{ fontSize: 11, color: p.danger, marginTop: 3 }}
+                                                        >
+                                                            {editFieldErrors.model}
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 <div>
                                                     <div
@@ -926,23 +1236,97 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                     </div>
                                                     <input
                                                         aria-label={_t("qing|text_52fff168")}
+                                                        aria-invalid={Boolean(editFieldErrors.baseUrl)}
                                                         value={editBaseVal}
-                                                        onChange={(e) => setEditBaseVal(e.target.value)}
-                                                        style={inputStyle}
+                                                        onChange={(e) => {
+                                                            setEditBaseVal(e.target.value);
+                                                            if (editFieldErrors.baseUrl) {
+                                                                setEditFieldErrors((prev) => ({
+                                                                    ...prev,
+                                                                    baseUrl: undefined,
+                                                                }));
+                                                            }
+                                                        }}
+                                                        style={
+                                                            editFieldErrors.baseUrl
+                                                                ? { ...inputStyle, borderColor: p.danger }
+                                                                : inputStyle
+                                                        }
                                                     />
+                                                    {editFieldErrors.baseUrl && (
+                                                        <div
+                                                            role="alert"
+                                                            style={{ fontSize: 11, color: p.danger, marginTop: 3 }}
+                                                        >
+                                                            {editFieldErrors.baseUrl}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <div style={{ gridColumn: "1 / -1" }}>
+                                                <div>
+                                                    <div
+                                                        style={{
+                                                            font: "var(--cpd-font-body-xs-regular)",
+                                                            color: p.textDim,
+                                                            marginBottom: 3,
+                                                        }}
+                                                    >
+                                                        {_t("qing|reasoning_label")}
+                                                    </div>
+                                                    <select
+                                                        aria-label={_t("qing|reasoning_label")}
+                                                        value={editReasoning}
+                                                        onChange={(e) =>
+                                                            setEditReasoning(normalizeReasoning(e.target.value))
+                                                        }
+                                                        style={inputStyle}
+                                                    >
+                                                        {REASONING_OPTIONS.map((opt) => (
+                                                            <option key={opt} value={opt}>
+                                                                {reasoningOptionLabel(opt)}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        gridColumn: "1 / -1",
+                                                        fontSize: 10.5,
+                                                        color: p.textDim,
+                                                        lineHeight: 1.45,
+                                                    }}
+                                                >
+                                                    {_t("qing|reasoning_helper")}
+                                                </div>
+                                                <div ref={editCredRef} style={{ gridColumn: "1 / -1" }}>
                                                     <CredentialSelector
                                                         keyEnv={editKeyEnvVal}
                                                         onKeyEnvChange={setEditKeyEnvVal}
                                                         useNewEnv={editUseNewEnv}
-                                                        onUseNewEnvChange={setEditUseNewEnv}
+                                                        onUseNewEnvChange={(v) => {
+                                                            setEditUseNewEnv(v);
+                                                            if (!v && editFieldErrors.newEnv) {
+                                                                setEditFieldErrors((prev) => ({
+                                                                    ...prev,
+                                                                    newEnv: undefined,
+                                                                }));
+                                                            }
+                                                        }}
                                                         newEnvValue={editNewEnvVal}
-                                                        onNewEnvValueChange={setEditNewEnvVal}
+                                                        onNewEnvValueChange={(v) => {
+                                                            setEditNewEnvVal(v);
+                                                            if (editFieldErrors.newEnv) {
+                                                                setEditFieldErrors((prev) => ({
+                                                                    ...prev,
+                                                                    newEnv: undefined,
+                                                                }));
+                                                            }
+                                                        }}
+                                                        newEnvError={editFieldErrors.newEnv}
                                                         creds={creds}
                                                         credQuery={credQuery}
                                                         onCredQueryChange={setCredQuery}
                                                         inputStyle={inputStyle}
+                                                        dangerColor={p.danger}
                                                     />
                                                 </div>
                                             </div>
@@ -1237,6 +1621,30 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                     </div>
                 )}
             </Scroll>
+            {toast && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                        position: "fixed",
+                        left: "50%",
+                        bottom: 24,
+                        transform: "translateX(-50%)",
+                        zIndex: 1000,
+                        maxWidth: "min(460px, calc(100vw - 32px))",
+                        padding: "10px 16px",
+                        borderRadius: 10,
+                        background: p.text,
+                        color: p.bg,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.22)",
+                        pointerEvents: "none",
+                    }}
+                >
+                    {toast}
+                </div>
+            )}
         </>
     );
 };

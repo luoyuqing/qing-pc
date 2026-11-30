@@ -382,6 +382,7 @@ describe("Qing page workflows", () => {
                     model: "new-model",
                     base_url: "https://api.example/v1",
                     key_env: "MODEL_KEY",
+                    reasoning_effort: "medium",
                     scope: "persona",
                 },
                 "default",
@@ -503,7 +504,7 @@ describe("Qing page workflows", () => {
         expect(hub.switchModel).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole("button", { name: "切换" }));
         await waitFor(() => expect(hub.switchModel).toHaveBeenCalledWith("other", "default"));
-        await screen.findByText("已切换到 候选模型");
+        await screen.findByText(/已切换到 候选模型/);
     });
 
     it("edits credentials and isolates plugin toggles per profile", async () => {
@@ -619,7 +620,7 @@ describe("Qing page workflows", () => {
         fireEvent.click(screen.getByLabelText("新建一个环境变量"));
         expect(screen.queryByRole("button", { name: "OLD_KEY" })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "加入候选池" }));
-        expect(screen.getByText("填一下密钥值，或关掉「新建一个环境变量」")).toBeVisible();
+        expect(screen.getAllByText("填一下密钥值，或关掉「新建一个环境变量」")[0]).toBeVisible();
         expect(hub.addCandidate).not.toHaveBeenCalled();
 
         fireEvent.change(screen.getByLabelText("新变量名（留空自动生成）"), { target: { value: "MY_CUSTOM_KEY" } });
@@ -636,6 +637,7 @@ describe("Qing page workflows", () => {
                     base_url: "https://b.test/v1",
                     key_env: "MY_CUSTOM_KEY",
                     new_env_value: "sk-new-secret",
+                    reasoning_effort: "medium",
                     scope: "persona",
                 },
                 "default",
@@ -676,6 +678,95 @@ describe("Qing page workflows", () => {
         fireEvent.click(screen.getByRole("button", { name: "晚报" }));
         expect(await screen.findByText("待生成")).toBeVisible();
         expect(screen.getByText("· evening")).toBeVisible();
+    });
+
+    it("auto-normalizes invalid/Chinese candidate key from model ID and shows in-place errors", async () => {
+        vi.mocked(hub.agentBundle).mockResolvedValue({ model: {}, candidates: [] });
+        render(<ModelPage />);
+        fireEvent.click(await screen.findByRole("button", { name: "新增候选" }));
+
+        // Invalid fields show in-place alerts
+        fireEvent.click(screen.getByRole("button", { name: "加入候选池" }));
+        expect(screen.getByText("模型 ID 不能为空")).toBeVisible();
+        expect(screen.getByText("端点不能为空")).toBeVisible();
+        expect(hub.addCandidate).not.toHaveBeenCalled();
+
+        // Chinese key + model ID kimi-k3 -> auto-normalizes key to kimi_k3 and saves
+        const keyInput = screen.getByLabelText("标识 key") as HTMLInputElement;
+        fireEvent.change(keyInput, { target: { value: "基元活动" } });
+        fireEvent.change(screen.getByLabelText("模型"), { target: { value: "kimi-k3" } });
+        fireEvent.change(screen.getByLabelText("端点"), { target: { value: "https://api.kimi.test/v1" } });
+        fireEvent.click(screen.getByRole("button", { name: "加入候选池" }));
+
+        await waitFor(() =>
+            expect(hub.addCandidate).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    key: "kimi_k3",
+                    model: "kimi-k3",
+                    base_url: "https://api.kimi.test/v1",
+                    reasoning_effort: "medium",
+                }),
+                "default",
+            ),
+        );
+    });
+
+    it("configures reasoning_effort on create/edit, renders non-default badge, and shows /new notice on switch", async () => {
+        vi.mocked(hub.agentBundle).mockResolvedValue({
+            model: { key: "c1", label: "C1", model: "m1", base_url: "https://a.test/v1" },
+            candidates: [
+                { key: "c1", label: "默认候选", model: "m1", base_url: "https://a.test/v1" },
+                {
+                    key: "c2",
+                    label: "深度思考",
+                    model: "m2",
+                    base_url: "https://b.test/v1",
+                    reasoning_effort: "high",
+                },
+            ],
+        });
+        render(<ModelPage />);
+
+        // Non-default reasoning shows badge; medium/unset does not
+        await screen.findByText("深度思考");
+        expect(screen.getByText("思考·高")).toBeVisible();
+        expect(screen.queryByText("思考·中")).not.toBeInTheDocument();
+
+        // Create with reasoning_effort=high
+        fireEvent.click(screen.getByRole("button", { name: "新增候选" }));
+        fireEvent.change(screen.getByLabelText("标识 key"), { target: { value: "c3" } });
+        fireEvent.change(screen.getByLabelText("模型"), { target: { value: "m3" } });
+        fireEvent.change(screen.getByLabelText("端点"), { target: { value: "https://c.test/v1" } });
+        fireEvent.change(screen.getByLabelText("思考模式"), { target: { value: "high" } });
+        fireEvent.click(screen.getByRole("button", { name: "加入候选池" }));
+        await waitFor(() =>
+            expect(hub.addCandidate).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    key: "c3",
+                    reasoning_effort: "high",
+                }),
+                "default",
+            ),
+        );
+
+        // Edit legacy candidate without reasoning_effort -> defaults to medium
+        fireEvent.click(screen.getAllByRole("button", { name: "编辑" })[0]);
+        const editSelect = screen.getByLabelText("思考模式") as HTMLSelectElement;
+        expect(editSelect.value).toBe("medium");
+        fireEvent.click(screen.getByRole("button", { name: "保存" }));
+        await waitFor(() =>
+            expect(hub.updateCandidate).toHaveBeenCalledWith(
+                "c1",
+                "default",
+                expect.objectContaining({ reasoning_effort: "medium" }),
+                "persona",
+            ),
+        );
+
+        // Switching candidate displays /new guidance
+        fireEvent.click(screen.getByRole("button", { name: "切换" }));
+        await waitFor(() => expect(hub.switchModel).toHaveBeenCalledWith("c2", "default"));
+        expect(await screen.findByText(/\/new/)).toBeVisible();
     });
 
     it("renders full-width expandable memory cards while keeping actions available", async () => {
