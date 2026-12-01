@@ -272,15 +272,80 @@ describe("Qing page workflows", () => {
             .mockImplementationOnce(() => old.promise)
             .mockResolvedValue({ totals: { calls: 30 } });
         render(<UsagePage />);
+        await waitFor(() => expect(hub.usageSummary).toHaveBeenCalledWith("today", "all", true));
         const select = await screen.findByRole("combobox", { name: "用量范围" });
-        fireEvent.change(select, { target: { value: "today" } });
-        await waitFor(() => expect(hub.usageSummary).toHaveBeenCalledWith("today"));
+        fireEvent.change(select, { target: { value: "7d" } });
+        await waitFor(() => expect(hub.usageSummary).toHaveBeenCalledWith("7d", "all", true));
         // The range selector is restored after the in-flight request resolves.
         old.resolve({ totals: { calls: 1 } });
         const restored = await screen.findByRole("combobox", { name: "用量范围" });
         fireEvent.change(restored, { target: { value: "30d" } });
         await screen.findByText("30");
-        expect(hub.usageSummary).toHaveBeenCalledWith("30d");
+        expect(hub.usageSummary).toHaveBeenCalledWith("30d", "all", true);
+    });
+
+    it("renders 1.21.33 usage analytics without cost, filters by persona/aux, and opens model trend modal", async () => {
+        vi.mocked(hub.usageSummary).mockResolvedValue({
+            range: "today",
+            resolution: "hour",
+            totals: {
+                calls: 12,
+                input_tokens: 1500,
+                output_tokens: 500,
+                cache_read_tokens: 500,
+                reasoning_tokens: 100,
+            },
+            buckets: [
+                { bucket: "2026-11-30 09:00", calls: 4, input_tokens: 500, output_tokens: 100 },
+                { bucket: "2026-11-30 10:00", calls: 8, input_tokens: 1000, output_tokens: 400 },
+            ],
+            by_provider: [
+                { provider: "custom", host: "tokenrhythm.studio", calls: 12, input_tokens: 1500, output_tokens: 500 },
+            ],
+            by_model: [
+                {
+                    model: "claude-sonnet-4",
+                    provider: "custom",
+                    host: "tokenrhythm.studio",
+                    calls: 12,
+                    input_tokens: 1500,
+                    output_tokens: 500,
+                    cache_read_tokens: 500,
+                },
+            ],
+            model_buckets: {
+                "claude-sonnet-4": [
+                    { bucket: "2026-11-30 09:00", calls: 4, input_tokens: 500, output_tokens: 100 },
+                    { bucket: "2026-11-30 10:00", calls: 8, input_tokens: 1000, output_tokens: 400 },
+                ],
+            },
+        });
+        render(<UsagePage />);
+
+        expect(await screen.findByText("25%")).toBeTruthy();
+        expect(screen.getByText("100")).toBeTruthy();
+        expect(screen.getByText("占输出 20%")).toBeTruthy();
+        expect(screen.getByText("按小时")).toBeTruthy();
+        expect(screen.getByText("按 Tokens 用量占比")).toBeTruthy();
+        expect(screen.getAllByText("custom · tokenrhythm.studio").length).toBeGreaterThanOrEqual(2);
+        expect(document.body.textContent).not.toContain("$");
+
+        // Open single-model trend modal
+        fireEvent.click(screen.getByText("claude-sonnet-4"));
+        const dialog = await screen.findByRole("dialog", { name: "claude-sonnet-4" });
+        expect(dialog.textContent).toContain("该模型 Tokens");
+        expect(dialog.textContent).toContain("入 1.5K · 出 500");
+        fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+        expect(screen.queryByRole("dialog")).toBeNull();
+
+        // Filter by persona & toggle include_aux
+        const personaSelect = await screen.findByRole("combobox", { name: "按人设筛选" });
+        fireEvent.change(personaSelect, { target: { value: "other" } });
+        await waitFor(() => expect(hub.usageSummary).toHaveBeenCalledWith("today", "other", true));
+
+        const auxSwitch = screen.getByRole("switch", { name: "含后台任务" });
+        fireEvent.click(auxSwitch);
+        await waitFor(() => expect(hub.usageSummary).toHaveBeenCalledWith("today", "other", false));
     });
 
     it("reorders services without opening one and opens the selected service text", async () => {

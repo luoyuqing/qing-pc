@@ -234,7 +234,10 @@ export const hub = {
     serverServiceDetail: (key: string): Promise<any> => request(`/server/service?key=${encodeURIComponent(key)}`),
 
     // ---- 用量 ----
-    usageSummary: (range = "7d"): Promise<any> => request(`/usage/summary?range=${encodeURIComponent(range)}`),
+    usageSummary: (range = "today", persona = "all", includeAux = true): Promise<any> =>
+        request(
+            `/usage/summary?range=${encodeURIComponent(range)}&persona=${encodeURIComponent(persona)}&include_aux=${includeAux ? "1" : "0"}`,
+        ),
 
     // ---- 模型与推理 ----
     agentBundle: (persona: string): Promise<unknown> => request(`/agent/bundle?persona=${encodeURIComponent(persona)}`),

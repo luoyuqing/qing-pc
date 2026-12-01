@@ -112,7 +112,12 @@ describe("device-hub protocol", () => {
         ["server status", () => hub.serverStatus(), "/server/status"],
         ["server history", () => hub.serverHistory("24h"), "/server/history?range=24h"],
         ["service details", () => hub.serverServiceDetail("db"), "/server/service?key=db"],
-        ["usage", () => hub.usageSummary("30d"), "/usage/summary?range=30d"],
+        ["usage", () => hub.usageSummary("30d"), "/usage/summary?range=30d&persona=all&include_aux=1"],
+        [
+            "usage filtered",
+            () => hub.usageSummary("today", "office", false),
+            "/usage/summary?range=today&persona=office&include_aux=0",
+        ],
         ["model", () => hub.agentModel("office"), "/agent/model?persona=office"],
         ["candidates", () => hub.agentCandidates("office"), "/agent/candidates?persona=office"],
         ["fallback", () => hub.agentFallback("office"), "/agent/fallback?persona=office"],
