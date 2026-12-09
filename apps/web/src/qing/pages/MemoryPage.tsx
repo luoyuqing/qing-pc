@@ -18,7 +18,7 @@ import { confirmAction } from "../dialogs";
 import { QingPanel } from "../QingPanel";
 import { HubError, hub } from "../hub";
 import { PersonaPicker, invalidatePersonaCache } from "../PersonaPicker";
-import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll, SearchInput, SegmentedControl } from "../ui";
 import { palette } from "../theme";
 import { recordOf, textOf } from "../data";
 
@@ -121,23 +121,18 @@ const TextEditor: React.FC<{
         <>
             <div style={{ fontSize: 12, color: p.textDim, marginBottom: 8, lineHeight: 1.6 }}>{hint}</div>
             <textarea
+                className="qing-textarea"
                 aria-label={_t("qing|text_2203dc90")}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 spellCheck={false}
                 style={{
                     width: "100%",
-                    boxSizing: "border-box",
                     minHeight: 360,
                     padding: 12,
                     fontSize: 13,
                     lineHeight: 1.7,
-                    fontFamily: "ui-monospace, Menlo, Consolas, monospace",
-                    borderRadius: 10,
-                    border: `1px solid ${p.border}`,
-                    background: p.bgAlt,
-                    color: p.text,
-                    outline: "none",
+                    fontFamily: "var(--cpd-font-family-monospace, ui-monospace, Menlo, Consolas, monospace)",
                     resize: "vertical",
                 }}
             />
@@ -387,25 +382,8 @@ export const MemoryPage: React.FC<{ onBack?: () => void; initialPersona?: string
         <>
             {header}
             {error && <ErrorBox message={error} onRetry={() => void load()} />}
-            <div style={{ display: "flex", gap: 6, padding: "0 24px 12px", flexShrink: 0 }}>
-                {getTABS().map((t) => (
-                    <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setTab(t.id)}
-                        style={{
-                            padding: "6px 14px",
-                            fontSize: 12.5,
-                            borderRadius: 8,
-                            cursor: "pointer",
-                            border: `1px solid ${tab === t.id ? p.accent : p.border}`,
-                            background: tab === t.id ? p.accentSoft : "transparent",
-                            color: tab === t.id ? p.accent : p.textDim,
-                        }}
-                    >
-                        {t.label}
-                    </button>
-                ))}
+            <div style={{ padding: "0 24px 12px", flexShrink: 0 }}>
+                <SegmentedControl value={tab} onChange={(id) => setTab(id as Tab)} items={getTABS()} />
             </div>
 
             <Scroll>
@@ -442,23 +420,12 @@ export const MemoryPage: React.FC<{ onBack?: () => void; initialPersona?: string
                                         flexWrap: "wrap",
                                     }}
                                 >
-                                    <input
-                                        type="search"
+                                    <SearchInput
                                         aria-label={_t("qing|text_44ce7ae9")}
                                         placeholder={_t("qing|text_44ce7ae9")}
                                         value={memoryQuery}
-                                        onChange={(e) => setMemoryQuery(e.target.value)}
-                                        style={{
-                                            flex: 1,
-                                            minWidth: 180,
-                                            padding: "7px 12px",
-                                            font: "var(--cpd-font-body-sm-regular)",
-                                            borderRadius: 8,
-                                            border: `1px solid ${p.divider}`,
-                                            background: p.bgAlt,
-                                            color: p.text,
-                                            outline: "none",
-                                        }}
+                                        onChange={setMemoryQuery}
+                                        style={{ flex: 1, minWidth: 180 }}
                                     />
                                     <Button onClick={() => void load()}>{_t("qing|text_aee88743")}</Button>
                                     <Button onClick={() => void checkIndexStatus()}>{_t("qing|text_11676e8a")}</Button>
@@ -631,23 +598,19 @@ export const MemoryPage: React.FC<{ onBack?: () => void; initialPersona?: string
                                     <span style={{ fontSize: 12.5, color: p.textDim }}>{skillOpen}</span>
                                 </div>
                                 <textarea
+                                    className="qing-textarea"
                                     aria-label={_t("qing|text_2203dc90")}
                                     value={skillText}
                                     onChange={(e) => setSkillText(e.target.value)}
                                     spellCheck={false}
                                     style={{
                                         width: "100%",
-                                        boxSizing: "border-box",
                                         minHeight: 420,
                                         padding: 12,
                                         fontSize: 13,
                                         lineHeight: 1.7,
-                                        fontFamily: "ui-monospace, Menlo, Consolas, monospace",
-                                        borderRadius: 10,
-                                        border: `1px solid ${p.border}`,
-                                        background: p.bgAlt,
-                                        color: p.text,
-                                        outline: "none",
+                                        fontFamily:
+                                            "var(--cpd-font-family-monospace, ui-monospace, Menlo, Consolas, monospace)",
                                         resize: "vertical",
                                     }}
                                 />
@@ -693,7 +656,11 @@ export const MemoryPage: React.FC<{ onBack?: () => void; initialPersona?: string
                                                 {s.description || _t("qing|text_0042f188")}
                                             </div>
                                         </div>
-                                        <Button onClick={() => void removeSkill(s.path || s.name)}>
+                                        <Button
+                                            variant="danger"
+                                            size="sm"
+                                            onClick={() => void removeSkill(s.path || s.name)}
+                                        >
                                             {_t("qing|text_2f9daa82")}
                                         </Button>
                                     </div>
@@ -712,23 +679,19 @@ export const MemoryPage: React.FC<{ onBack?: () => void; initialPersona?: string
                                     <span style={{ fontSize: 12.5, color: p.textDim }}>{personaKey}</span>
                                 </div>
                                 <textarea
+                                    className="qing-textarea"
                                     aria-label={_t("qing|text_2203dc90")}
                                     value={personaText}
                                     onChange={(e) => setPersonaText(e.target.value)}
                                     spellCheck={false}
                                     style={{
                                         width: "100%",
-                                        boxSizing: "border-box",
                                         minHeight: 420,
                                         padding: 12,
                                         fontSize: 13,
                                         lineHeight: 1.7,
-                                        fontFamily: "ui-monospace, Menlo, Consolas, monospace",
-                                        borderRadius: 10,
-                                        border: `1px solid ${p.border}`,
-                                        background: p.bgAlt,
-                                        color: p.text,
-                                        outline: "none",
+                                        fontFamily:
+                                            "var(--cpd-font-family-monospace, ui-monospace, Menlo, Consolas, monospace)",
                                         resize: "vertical",
                                     }}
                                 />
@@ -773,14 +736,8 @@ export const MemoryPage: React.FC<{ onBack?: () => void; initialPersona?: string
                                                         {it.label || it.key}
                                                         {it.primary && (
                                                             <span
-                                                                style={{
-                                                                    marginLeft: 8,
-                                                                    fontSize: 10,
-                                                                    padding: "1px 6px",
-                                                                    borderRadius: 4,
-                                                                    background: p.accentSoft,
-                                                                    color: p.accent,
-                                                                }}
+                                                                className="qing-chip qing-chip--accent"
+                                                                style={{ marginLeft: 8 }}
                                                             >
                                                                 {_t("qing|text_d7995523")}
                                                             </span>

@@ -71,24 +71,15 @@ export const PrivacyPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
 
     const field = (label: string, hint: string, value: string, onChange: (v: string) => void): React.ReactNode => (
         <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12.5, color: p.text, marginBottom: 4 }}>{label}</div>
-            <div style={{ fontSize: 11.5, color: p.textDim, marginBottom: 6, lineHeight: 1.55 }}>{hint}</div>
+            <div style={{ fontSize: 13, fontWeight: 500, color: p.text, marginBottom: 4 }}>{label}</div>
+            <div style={{ fontSize: 12, color: p.textDim, marginBottom: 6, lineHeight: 1.55 }}>{hint}</div>
             <input
                 type="number"
+                className="qing-input"
                 min={0}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                style={{
-                    width: 160,
-                    boxSizing: "border-box",
-                    padding: "8px 12px",
-                    fontSize: 13.5,
-                    borderRadius: 8,
-                    border: `1px solid ${p.border}`,
-                    background: p.bgAlt,
-                    color: p.text,
-                    outline: "none",
-                }}
+                style={{ width: 160, fontSize: 13.5 }}
             />
         </div>
     );
@@ -111,7 +102,7 @@ export const PrivacyPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
                             <Button variant="primary" disabled={saving} onClick={() => void save()}>
                                 {saving ? _t("qing|text_ff509c9b") : _t("qing|text_a3030bf8")}
                             </Button>
-                            {saved && <span style={{ fontSize: 12, color: p.accent }}>{saved}</span>}
+                            {saved && <span className="qing-chip qing-chip--success">{saved}</span>}
                         </div>
                     </Card>
                     <div style={{ fontSize: 11.5, color: p.textDim, marginTop: 12, lineHeight: 1.7 }}>

@@ -17,7 +17,6 @@ Qing PC · 人设切换器
 import { _t } from "../languageHandler";
 import React, { useEffect, useState } from "react";
 import { hub } from "./hub";
-import { palette } from "./theme";
 
 export interface Persona {
     id: string;
@@ -61,7 +60,6 @@ export const PersonaPicker: React.FC<{
     refreshKey?: number;
 }> = ({ value, onChange, compact, refreshKey }): React.ReactNode => {
     const [items, setItems] = useState<Persona[]>(cache ?? []);
-    const p = palette();
 
     useEffect(() => {
         if (items.length > 0 && refreshKey) return;
@@ -77,16 +75,15 @@ export const PersonaPicker: React.FC<{
     if (items.length === 0) return null;
     return (
         <select
+            className="qing-select"
             aria-label={_t("qing|text_8eea4548")}
             value={value}
             onChange={(event) => onChange(event.target.value)}
             style={{
-                padding: compact ? "4px 8px" : "5px 10px",
-                borderRadius: 8,
-                border: `1px solid ${p.border}`,
-                background: p.bgAlt,
-                color: p.text,
+                padding: compact ? "4px 24px 4px 9px" : "5px 24px 5px 10px",
+                minHeight: compact ? 28 : 30,
                 maxWidth: 180,
+                fontSize: compact ? 12.5 : 13,
             }}
         >
             {items.map((item) => (

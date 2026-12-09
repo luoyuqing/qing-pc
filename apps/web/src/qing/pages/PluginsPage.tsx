@@ -11,7 +11,7 @@ import { _t } from "../../languageHandler";
 import React, { useCallback, useEffect, useState } from "react";
 import { hub, itemsOf, loadConfig, saveConfig } from "../hub";
 import { PersonaPicker } from "../PersonaPicker";
-import { Button, Empty, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { Button, Empty, ErrorBox, Loading, PageHeader, Scroll, Switch } from "../ui";
 import { palette } from "../theme";
 
 function pluginKey(item: any, index: number): string {
@@ -90,46 +90,18 @@ export const PluginsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
         if (list.length === 0) return null;
         return (
             <div style={{ marginBottom: 18 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: p.textDim, marginBottom: 8 }}>{title}</div>
-                <div
-                    style={{
-                        borderRadius: 12,
-                        background: p.bgAlt,
-                        border: `1px solid ${p.divider}`,
-                        overflow: "hidden",
-                    }}
-                >
-                    {list.map((item, i) => {
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: p.textDim, marginBottom: 8 }}>{title}</div>
+                <div className="qing-list">
+                    {list.map((item) => {
                         const globalIndex = items.indexOf(item);
                         const enabled = isEnabled(item, globalIndex);
                         const name = item.name || item.id || _t("qing|item_default");
                         return (
-                            <div
-                                key={pluginKey(item, globalIndex)}
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 12,
-                                    padding: "12px 14px",
-                                    borderTop: i === 0 ? "none" : `1px solid ${p.divider}`,
-                                }}
-                            >
+                            <div key={pluginKey(item, globalIndex)} className="qing-list-row">
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                                         <span style={{ fontSize: 13.5, fontWeight: 600, color: p.text }}>{name}</span>
-                                        {item.version && (
-                                            <span
-                                                style={{
-                                                    fontSize: 11,
-                                                    color: p.textDim,
-                                                    padding: "1px 6px",
-                                                    borderRadius: 999,
-                                                    background: p.bg,
-                                                }}
-                                            >
-                                                v{item.version}
-                                            </span>
-                                        )}
+                                        {item.version && <span className="qing-chip">v{item.version}</span>}
                                     </div>
                                     {item.description && (
                                         <div style={{ fontSize: 12, color: p.textDim, marginTop: 3, lineHeight: 1.5 }}>
@@ -137,36 +109,11 @@ export const PluginsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
                                         </div>
                                     )}
                                 </div>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={enabled}
+                                <Switch
+                                    checked={enabled}
                                     aria-label={name}
-                                    onClick={() => togglePlugin(item, globalIndex)}
-                                    style={{
-                                        width: 40,
-                                        height: 22,
-                                        borderRadius: 999,
-                                        border: "none",
-                                        padding: 2,
-                                        cursor: "pointer",
-                                        background: enabled ? p.accent : p.divider,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: enabled ? "flex-end" : "flex-start",
-                                        transition: "background 120ms ease",
-                                        flexShrink: 0,
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            width: 18,
-                                            height: 18,
-                                            borderRadius: "50%",
-                                            background: "#fff",
-                                        }}
-                                    />
-                                </button>
+                                    onChange={() => togglePlugin(item, globalIndex)}
+                                />
                             </div>
                         );
                     })}

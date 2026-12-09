@@ -15,7 +15,7 @@ Qing PC · 设备数据
 import { _t } from "../../languageHandler";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { hub, itemsOf } from "../hub";
-import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll, SearchInput, SegmentedControl } from "../ui";
 import { palette } from "../theme";
 
 type Tab = "notifications" | "sms" | "calendar" | "contacts" | "usage";
@@ -220,34 +220,16 @@ export const DeviceDataPage: React.FC<{ onBack?: () => void; onOpenHub?: () => v
                 }
             />
 
-            <div style={{ display: "flex", gap: 6, padding: "0 24px 12px", flexShrink: 0, flexWrap: "wrap" }}>
-                {getTABS().map((t) => (
-                    <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setTab(t.id)}
-                        style={{
-                            padding: "6px 13px",
-                            fontSize: 12.5,
-                            borderRadius: 8,
-                            cursor: "pointer",
-                            border: `1px solid ${tab === t.id ? p.accent : p.border}`,
-                            background: tab === t.id ? p.accentSoft : "transparent",
-                            color: tab === t.id ? p.accent : p.textDim,
-                        }}
-                    >
-                        {t.label}
-                    </button>
-                ))}
+            <div style={{ padding: "0 24px 12px", flexShrink: 0 }}>
+                <SegmentedControl value={tab} onChange={(id) => setTab(id as Tab)} items={getTABS()} />
             </div>
 
-            <div style={{ padding: "0 24px 12px" }}>
-                <input
-                    type="search"
+            <div style={{ padding: "0 24px 12px", maxWidth: 440 }}>
+                <SearchInput
                     aria-label={_t("qing|text_788f984c")}
                     placeholder={_t("qing|text_02cc3573")}
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
+                    onChange={setQuery}
                 />
             </div>
             {loading ? (

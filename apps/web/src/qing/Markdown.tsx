@@ -62,7 +62,7 @@ export const Markdown: React.FC<{ text: string }> = ({ text }): React.ReactNode 
     const lines = (text || "").split("\n");
 
     return (
-        <div style={{ color: p.text, fontSize: 14, lineHeight: 1.65 }}>
+        <div style={{ color: p.text, fontSize: 13.5, lineHeight: 1.65 }}>
             {lines.map((raw, i) => {
                 const line = raw.replace(/\s+$/, "");
                 if (!line.trim()) return <div key={i} style={{ height: 8 }} />;

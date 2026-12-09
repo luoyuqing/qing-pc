@@ -23,7 +23,7 @@ import { hub, itemsOf, loadConfig, saveConfig } from "../hub";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { Markdown } from "../Markdown";
 import { PersonaPicker } from "../PersonaPicker";
-import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll, SearchInput, SegmentedControl } from "../ui";
 import { palette } from "../theme";
 
 type Tab = "sessions" | "favs" | "routines";
@@ -246,11 +246,11 @@ export const TasksPage: React.FC<{ onBack?: () => void; onOpenRoom?: (roomId: st
                             return (
                                 <div
                                     key={m.cursor ?? m.id ?? JSON.stringify(m)}
-                                    style={{ padding: "9px 0", borderBottom: `1px solid ${p.border}` }}
+                                    style={{ padding: "12px 0", borderBottom: `1px solid ${p.divider}` }}
                                 >
-                                    <div style={{ fontSize: 11, color: p.accent, marginBottom: 3 }}>
+                                    <span className="qing-chip qing-chip--accent" style={{ marginBottom: 6 }}>
                                         {m.role || m.sender || _t("qing|text_4da199fa")}
-                                    </div>
+                                    </span>
                                     <Markdown text={`${body}`} />
                                 </div>
                             );
@@ -281,40 +281,24 @@ export const TasksPage: React.FC<{ onBack?: () => void; onOpenRoom?: (roomId: st
                 }
             />
 
-            <div style={{ display: "flex", gap: 6, padding: "0 24px 12px", flexShrink: 0 }}>
-                {(
-                    [
+            <div style={{ padding: "0 24px 12px", flexShrink: 0 }}>
+                <SegmentedControl
+                    value={tab}
+                    onChange={(id) => setTab(id as Tab)}
+                    items={[
                         { id: "sessions", label: _t("qing|text_e9674b5b", { v0: sessions.length }) },
                         { id: "favs", label: _t("qing|text_35be2ff6", { v0: favs.length }) },
                         { id: "routines", label: _t("qing|text_aa90de6e", { v0: routines.length }) },
-                    ] as { id: Tab; label: string }[]
-                ).map((t) => (
-                    <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setTab(t.id)}
-                        style={{
-                            padding: "6px 14px",
-                            fontSize: 12.5,
-                            borderRadius: 8,
-                            cursor: "pointer",
-                            border: `1px solid ${tab === t.id ? p.accent : p.border}`,
-                            background: tab === t.id ? p.accentSoft : "transparent",
-                            color: tab === t.id ? p.accent : p.textDim,
-                        }}
-                    >
-                        {t.label}
-                    </button>
-                ))}
+                    ]}
+                />
             </div>
 
-            <div style={{ padding: "0 24px 12px" }}>
-                <input
-                    type="search"
+            <div style={{ padding: "0 24px 12px", maxWidth: 440 }}>
+                <SearchInput
                     aria-label={_t("qing|text_feb95554")}
                     placeholder={_t("qing|text_cf410043")}
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
+                    onChange={setQuery}
                 />
             </div>
             {loading ? (
@@ -380,16 +364,17 @@ export const TasksPage: React.FC<{ onBack?: () => void; onOpenRoom?: (roomId: st
                                         </div>
                                         <button
                                             type="button"
+                                            className="qing-icon-btn"
                                             onClick={() => toggleFav(s)}
+                                            aria-label={
+                                                favIds.has(s.id) ? _t("qing|text_dca60869") : _t("qing|text_60a53514")
+                                            }
                                             title={
                                                 favIds.has(s.id) ? _t("qing|text_dca60869") : _t("qing|text_60a53514")
                                             }
                                             style={{
-                                                border: "none",
-                                                background: "transparent",
-                                                cursor: "pointer",
-                                                fontSize: 15,
-                                                color: favIds.has(s.id) ? "#e0a030" : p.textDim,
+                                                fontSize: 16,
+                                                color: favIds.has(s.id) ? p.warning : p.textDim,
                                             }}
                                         >
                                             {favIds.has(s.id) ? "★" : "☆"}
@@ -468,7 +453,7 @@ export const TasksPage: React.FC<{ onBack?: () => void; onOpenRoom?: (roomId: st
                                                 </div>
                                                 <div
                                                     style={{
-                                                        fontSize: 11.5,
+                                                        fontSize: 12,
                                                         color: p.textDim,
                                                         marginTop: 3,
                                                         fontFamily: "ui-monospace, monospace",
@@ -480,7 +465,7 @@ export const TasksPage: React.FC<{ onBack?: () => void; onOpenRoom?: (roomId: st
                                                 {r.prompt && (
                                                     <div
                                                         style={{
-                                                            fontSize: 11.5,
+                                                            fontSize: 12,
                                                             color: p.textDim,
                                                             marginTop: 5,
                                                             lineHeight: 1.55,

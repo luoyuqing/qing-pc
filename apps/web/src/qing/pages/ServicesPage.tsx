@@ -18,7 +18,7 @@ import { _t } from "../../languageHandler";
 import React, { useCallback, useEffect, useState } from "react";
 import { QingPanel } from "../QingPanel";
 import { hub, itemsOf, loadConfig } from "../hub";
-import { Button, Card, Empty, ErrorBox, PageHeader, Scroll } from "../ui";
+import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll, SectionHeader, Spinner } from "../ui";
 import { palette } from "../theme";
 
 const ALLOWED_HOST = "3585616.xyz";
@@ -52,22 +52,6 @@ const ICONS: Record<string, string> = {
     video: "🎬",
     image: "🖼️",
 };
-
-const Spinner: React.FC<{ color: string }> = ({ color }): React.ReactNode => (
-    <>
-        <style>{`@keyframes qing-spin { to { transform: rotate(360deg); } }`}</style>
-        <div
-            style={{
-                width: 22,
-                height: 22,
-                borderRadius: "50%",
-                border: "2.5px solid var(--qing-accent-soft)",
-                borderTopColor: color,
-                animation: "qing-spin 0.8s linear infinite",
-            }}
-        />
-    </>
-);
 
 export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.ReactNode => {
     const [manage, setManage] = useState(false);
@@ -163,9 +147,7 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
             />
 
             {loading ? (
-                <div style={{ display: "flex", justifyContent: "center", paddingTop: 60 }}>
-                    <Spinner color={p.accent} />
-                </div>
+                <Loading />
             ) : error && services.length === 0 && favs.length === 0 ? (
                 <div style={{ padding: "0 24px" }}>
                     <ErrorBox message={error} onRetry={() => setTick((t) => t + 1)} />
@@ -178,15 +160,15 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
                         </div>
                     )}
 
-                    <div style={{ display: "flex", alignItems: "center", marginBottom: 10 }}>
-                        <span style={{ fontSize: 12, color: p.textDim }}>{_t("qing|text_e3cc3d39")}</span>
-                        <span style={{ fontSize: 11, color: p.textDim, marginLeft: 8 }}>
-                            {_t("qing|text_158525e6")}
-                        </span>
-                        <span style={{ fontSize: 11, color: p.textDim, marginLeft: "auto" }}>
-                            {local.length} {_t("qing|text_3a116815")}
-                        </span>
-                    </div>
+                    <SectionHeader
+                        title={_t("qing|text_e3cc3d39")}
+                        meta={_t("qing|text_158525e6")}
+                        right={
+                            <span style={{ fontSize: 12, color: p.textDim }}>
+                                {local.length} {_t("qing|text_3a116815")}
+                            </span>
+                        }
+                    />
                     {local.length === 0 ? (
                         <Empty text={_t("qing|text_0efa7a87")} />
                     ) : (
@@ -264,6 +246,7 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
                                     >
                                         <button
                                             type="button"
+                                            className="qing-icon-btn"
                                             aria-label={_t("qing|text_f853a70b")}
                                             title={_t("qing|text_f853a70b")}
                                             disabled={index === 0}
@@ -272,23 +255,16 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
                                                 void moveService(String(item.id), -1);
                                             }}
                                             style={{
-                                                width: 22,
-                                                height: 18,
-                                                padding: 0,
-                                                border: "none",
-                                                borderRadius: 4,
-                                                background: "transparent",
-                                                color: p.textDim,
-                                                fontSize: 11,
-                                                lineHeight: "18px",
-                                                cursor: index === 0 ? "default" : "pointer",
-                                                opacity: index === 0 ? 0.25 : 0.8,
+                                                minWidth: 28,
+                                                minHeight: 28,
+                                                fontSize: 12,
                                             }}
                                         >
                                             ↑
                                         </button>
                                         <button
                                             type="button"
+                                            className="qing-icon-btn"
                                             aria-label={_t("qing|text_e75e8b4e")}
                                             title={_t("qing|text_e75e8b4e")}
                                             disabled={index === local.length - 1}
@@ -297,17 +273,9 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
                                                 void moveService(String(item.id), 1);
                                             }}
                                             style={{
-                                                width: 22,
-                                                height: 18,
-                                                padding: 0,
-                                                border: "none",
-                                                borderRadius: 4,
-                                                background: "transparent",
-                                                color: p.textDim,
-                                                fontSize: 11,
-                                                lineHeight: "18px",
-                                                cursor: index === local.length - 1 ? "default" : "pointer",
-                                                opacity: index === local.length - 1 ? 0.25 : 0.8,
+                                                minWidth: 28,
+                                                minHeight: 28,
+                                                fontSize: 12,
                                             }}
                                         >
                                             ↓
@@ -340,41 +308,21 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
 
                     {favs.length > 0 && (
                         <>
-                            <div style={{ fontSize: 12, fontWeight: 600, color: p.textDim, margin: "20px 0 8px" }}>
-                                {_t("qing|text_8fbdb033")}
-                            </div>
-                            <div
-                                style={{
-                                    borderRadius: 12,
-                                    background: p.bgAlt,
-                                    border: `1px solid ${p.divider}`,
-                                    overflow: "hidden",
-                                }}
-                            >
+                            <SectionHeader title={_t("qing|text_8fbdb033")} style={{ marginTop: 20 }} />
+                            <div className="qing-list">
                                 {favs.map((fav, i) => (
                                     <button
                                         key={fav.id ?? i}
                                         type="button"
+                                        className="qing-list-row qing-list-row--interactive"
                                         onClick={() => fav.url && openExternal(`${fav.url}`)}
-                                        style={{
-                                            width: "100%",
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: 10,
-                                            padding: "11px 14px",
-                                            border: "none",
-                                            borderTop: i === 0 ? "none" : `1px solid ${p.divider}`,
-                                            background: "transparent",
-                                            cursor: "pointer",
-                                            textAlign: "left",
-                                        }}
                                     >
                                         <span style={{ fontSize: 13.5, fontWeight: 500, color: p.text }}>
                                             {fav.name || fav.url}
                                         </span>
                                         <span
                                             style={{
-                                                fontSize: 11.5,
+                                                fontSize: 12,
                                                 color: p.textDim,
                                                 marginLeft: "auto",
                                                 overflow: "hidden",
@@ -396,26 +344,27 @@ export const ServicesPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Rea
 
             {/* 打开服务的等待遮罩 */}
             {opening && (
-                <div
-                    style={{
-                        position: "absolute",
-                        inset: 0,
-                        background: p.bg,
-                        opacity: 0.86,
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 14,
-                        zIndex: 30,
-                    }}
-                >
-                    <Spinner color={p.accent} />
-                    <div style={{ fontSize: 13, color: p.text }}>
-                        {_t("qing|text_48de9f48")}
-                        {services.find((s) => s.id === opening)?.name || _t("qing|text_ec309ab2")}…
+                <div className="qing-modal-backdrop" style={{ position: "absolute", zIndex: 30 }}>
+                    <div
+                        className="qing-card"
+                        style={{
+                            padding: "24px 28px",
+                            background: p.bgElevated,
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            gap: 12,
+                            textAlign: "center",
+                            minWidth: 240,
+                        }}
+                    >
+                        <Spinner size={24} />
+                        <div style={{ fontSize: 13.5, fontWeight: 500, color: p.text }}>
+                            {_t("qing|text_48de9f48")}
+                            {services.find((s) => s.id === opening)?.name || _t("qing|text_ec309ab2")}…
+                        </div>
+                        <div style={{ fontSize: 12, color: p.textDim }}>{_t("qing|text_18883353")}</div>
                     </div>
-                    <div style={{ fontSize: 11.5, color: p.textDim }}>{_t("qing|text_18883353")}</div>
                 </div>
             )}
         </>

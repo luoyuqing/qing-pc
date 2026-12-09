@@ -14,6 +14,7 @@ Qing PC · 主导航
 - 其余：整块面板覆盖内容区，Element 组件保持挂载，切回时不丢状态
 */
 
+import "./qing.css";
 import { _t } from "../languageHandler";
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { subscribeRoomChanges } from "./room-listeners";
@@ -82,22 +83,22 @@ function getTABS(): { id: QingTab; label: string; icon: React.FC<IconProps> }[] 
     ];
 }
 
-/** 导航上的未读角标 */
+/** 导航上的未读角标（字号 ≥ 10px 满足桌面端可读性） */
 const Badge: React.FC<{ n: number; color: string }> = ({ n, color }): React.ReactNode =>
     n > 0 ? (
         <span
             style={{
                 position: "absolute",
                 top: 2,
-                right: 2,
-                minWidth: 15,
-                height: 15,
+                right: 3,
+                minWidth: 16,
+                height: 16,
                 padding: "0 4px",
                 borderRadius: 8,
                 background: color,
                 color: "#fff",
-                fontSize: 9.5,
-                lineHeight: "15px",
+                fontSize: 10.5,
+                lineHeight: "16px",
                 textAlign: "center",
                 fontWeight: 600,
                 boxSizing: "border-box",
@@ -154,39 +155,28 @@ export const QingShell: React.FC = (): React.ReactNode => {
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
-                    paddingTop: 10,
-                    gap: 2,
+                    paddingTop: 12,
+                    gap: 4,
                     background: p.bgAlt,
-                    borderRight: `1px solid ${p.border}`,
+                    borderRight: `1px solid ${p.divider}`,
                 }}
             >
+                <div className="qing-rail-brand" aria-hidden="true">
+                    清
+                </div>
                 {getTABS().map(({ id, label, icon: Icon }) => {
                     const active = tab === id;
                     return (
                         <button
                             key={id}
                             type="button"
+                            className="qing-rail-item"
                             title={label}
                             onClick={() => setTab(id)}
                             aria-current={active ? "page" : undefined}
-                            style={{
-                                position: "relative",
-                                width: 48,
-                                padding: "7px 0 5px",
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                gap: 3,
-                                border: "none",
-                                borderRadius: 12,
-                                cursor: "pointer",
-                                background: active ? p.accentSoft : "transparent",
-                                color: active ? p.accent : p.textDim,
-                                transition: "background 120ms ease, color 120ms ease",
-                            }}
                         >
                             <Icon active={active} />
-                            <span style={{ fontSize: 11, lineHeight: 1 }}>{label}</span>
+                            <span style={{ fontSize: 11, lineHeight: 1.1 }}>{label}</span>
                             {id === "chat" && <Badge n={unread} color={p.danger} />}
                         </button>
                     );

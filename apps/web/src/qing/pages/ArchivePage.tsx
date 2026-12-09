@@ -21,7 +21,7 @@ import { type Room } from "matrix-js-sdk/src/matrix";
 import { subscribeRoomChanges } from "../room-listeners";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { QING_ARCHIVE_TAG } from "../../stores/room-list-v3/isRoomVisible";
-import { Button, Card, Empty, ErrorBox, PageHeader, Scroll } from "../ui";
+import { Button, Card, Empty, ErrorBox, PageHeader, Scroll, SearchInput } from "../ui";
 import { palette } from "../theme";
 
 interface RoomInfo {
@@ -114,24 +114,12 @@ export const ArchivePage: React.FC<{ onOpenRoom: (roomId: string) => void; onBac
             />
 
             {picking && (
-                <div style={{ padding: "0 24px 12px", flexShrink: 0 }}>
-                    <input
-                        type="search"
+                <div style={{ padding: "0 24px 12px", flexShrink: 0, maxWidth: 440 }}>
+                    <SearchInput
                         aria-label={_t("qing|text_44ce7ae9")}
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={setQuery}
                         placeholder={_t("qing|text_808c6a3f")}
-                        style={{
-                            width: "100%",
-                            boxSizing: "border-box",
-                            padding: "8px 12px",
-                            fontSize: 13,
-                            borderRadius: 8,
-                            border: `1px solid ${p.border}`,
-                            background: p.bgAlt,
-                            color: p.text,
-                            outline: "none",
-                        }}
                     />
                 </div>
             )}

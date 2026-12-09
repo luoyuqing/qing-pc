@@ -211,22 +211,22 @@ export const BriefingPage: React.FC = (): React.ReactNode => {
                             <Card
                                 key={h.id ?? `${h.day}-${h.kind}-${h.persona}`}
                                 onClick={() => setOpenedHistory(h)}
-                                style={{ marginBottom: 8, padding: "10px 14px" }}
+                                style={{ marginBottom: 8, padding: "12px 16px" }}
                             >
-                                <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
-                                    <span style={{ fontSize: 13, color: p.text, fontWeight: 500 }}>{h.day}</span>
-                                    <span style={{ fontSize: 11, color: p.accent }}>
+                                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                                    <span style={{ fontSize: 13.5, color: p.text, fontWeight: 600 }}>{h.day}</span>
+                                    <span className="qing-chip qing-chip--accent">
                                         {h.kind === "evening" ? _t("qing|text_c9a6878c") : _t("qing|text_88da32f8")}
                                     </span>
-                                    <span style={{ fontSize: 11, color: p.textDim, marginLeft: "auto" }}>
+                                    <span style={{ fontSize: 12, color: p.textDim, marginLeft: "auto" }}>
                                         {h.persona}
                                     </span>
                                 </div>
                                 <div
                                     style={{
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         color: p.textDim,
-                                        marginTop: 4,
+                                        marginTop: 6,
                                         lineHeight: 1.55,
                                         maxHeight: 40,
                                         overflow: "hidden",
@@ -290,23 +290,26 @@ export const BriefingPage: React.FC = (): React.ReactNode => {
                         <button
                             key={key}
                             type="button"
+                            className="qing-btn"
+                            aria-pressed={active}
                             onClick={() => setDate(key)}
                             style={{
                                 flex: "0 0 auto",
-                                width: 52,
+                                width: 56,
+                                minHeight: 50,
                                 padding: "6px 0",
                                 borderRadius: 12,
-                                cursor: "pointer",
-                                border: `1px solid ${active ? "transparent" : p.border}`,
-                                background: active ? p.accent : p.bgAlt,
+                                borderColor: active ? "transparent" : p.divider,
+                                background: active ? p.accentFill : p.bgAlt,
                                 color: active ? "#fff" : p.textDim,
                                 display: "flex",
                                 flexDirection: "column",
                                 alignItems: "center",
+                                justifyContent: "center",
                                 gap: 2,
                             }}
                         >
-                            <span style={{ fontSize: 10.5 }}>{label}</span>
+                            <span style={{ fontSize: 11 }}>{label}</span>
                             <span style={{ fontSize: 15, fontWeight: 600, color: active ? "#fff" : p.text }}>{dd}</span>
                         </button>
                     );
@@ -323,8 +326,20 @@ export const BriefingPage: React.FC = (): React.ReactNode => {
             </div>
 
             {notice && (
-                <div role="status" style={{ padding: "0 24px 12px" }}>
-                    {notice}
+                <div style={{ padding: "0 24px 12px" }}>
+                    <div
+                        role="status"
+                        style={{
+                            padding: "8px 12px",
+                            borderRadius: 10,
+                            background: p.accentSoft,
+                            color: p.accent,
+                            fontSize: 13,
+                            fontWeight: 500,
+                        }}
+                    >
+                        {notice}
+                    </div>
                 </div>
             )}
             {loading ? (
@@ -335,13 +350,26 @@ export const BriefingPage: React.FC = (): React.ReactNode => {
                 </div>
             ) : (
                 <Scroll>
-                    <div style={{ color: p.textDim, marginBottom: 12 }}>{schedule || _t("qing|text_c00fb926")}</div>
-                    <div style={{ color: p.textDim, marginBottom: 12 }}>
-                        {_t("qing|text_a6328025")}
-                        {stats.sessions ?? 0} {_t("qing|text_92819b89")}{" "}
-                        {stats.todos_open ?? todos.filter((todo) => !todo.done).length} {_t("qing|text_15465dbc")}{" "}
-                        {stats.notifications ?? 0}
-                    </div>
+                    <Card style={{ marginBottom: 14, padding: "12px 16px" }}>
+                        <div style={{ fontSize: 12.5, color: p.textDim, lineHeight: 1.55 }}>
+                            {schedule || _t("qing|text_c00fb926")}
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 12.5,
+                                color: p.text,
+                                fontWeight: 500,
+                                marginTop: 6,
+                                paddingTop: 6,
+                                borderTop: `1px solid ${p.divider}`,
+                            }}
+                        >
+                            {_t("qing|text_a6328025")}
+                            {stats.sessions ?? 0} {_t("qing|text_92819b89")}{" "}
+                            {stats.todos_open ?? todos.filter((todo) => !todo.done).length} {_t("qing|text_15465dbc")}{" "}
+                            {stats.notifications ?? 0}
+                        </div>
+                    </Card>
                     {visiblePending.length > 0 && (
                         <Card style={{ marginBottom: 14, background: p.accentSoft, borderColor: "transparent" }}>
                             <div style={{ fontSize: 12, fontWeight: 600, color: p.text, marginBottom: 4 }}>
@@ -358,42 +386,48 @@ export const BriefingPage: React.FC = (): React.ReactNode => {
                     {current?.content ? <Markdown text={current.content} /> : <Empty text={_t("qing|text_1295bb6b")} />}
 
                     {todos.length > 0 && (
-                        <div style={{ marginTop: 26 }}>
-                            <div style={{ fontSize: 14, fontWeight: 600, color: p.text, marginBottom: 8 }}>
+                        <div style={{ marginTop: 24 }}>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: p.text, marginBottom: 10 }}>
                                 {_t("qing|text_52fdbbae")}
                             </div>
-                            {todos.map((todo, i) => (
-                                <div
-                                    role="button"
-                                    tabIndex={0}
-                                    onKeyDown={(event) => {
-                                        if (
-                                            event.target === event.currentTarget &&
-                                            (event.key === "Enter" || event.key === " ")
-                                        ) {
-                                            event.preventDefault();
-                                            event.currentTarget.click();
-                                        }
-                                    }}
-                                    key={todo.id ?? i}
-                                    onClick={() => void toggleTodo(todo)}
-                                    style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: 10,
-                                        padding: "7px 2px",
-                                        cursor: "pointer",
-                                        fontSize: 13.5,
-                                        color: todo.done ? p.textDim : p.text,
-                                        textDecoration: todo.done ? "line-through" : "none",
-                                    }}
-                                >
-                                    <span style={{ color: todo.done ? p.accent : p.textDim, fontSize: 15 }}>
-                                        {todo.done ? "✓" : "○"}
-                                    </span>
-                                    <span>{todo.title}</span>
-                                </div>
-                            ))}
+                            <div className="qing-list">
+                                {todos.map((todo, i) => (
+                                    <div
+                                        role="button"
+                                        tabIndex={0}
+                                        className="qing-list-row qing-list-row--interactive"
+                                        onKeyDown={(event) => {
+                                            if (
+                                                event.target === event.currentTarget &&
+                                                (event.key === "Enter" || event.key === " ")
+                                            ) {
+                                                event.preventDefault();
+                                                event.currentTarget.click();
+                                            }
+                                        }}
+                                        key={todo.id ?? i}
+                                        onClick={() => void toggleTodo(todo)}
+                                        style={{
+                                            fontSize: 13.5,
+                                            color: todo.done ? p.textDim : p.text,
+                                            textDecoration: todo.done ? "line-through" : "none",
+                                        }}
+                                    >
+                                        <span
+                                            style={{
+                                                color: todo.done ? p.accent : p.textDim,
+                                                fontSize: 15,
+                                                width: 18,
+                                                textAlign: "center",
+                                                flexShrink: 0,
+                                            }}
+                                        >
+                                            {todo.done ? "✓" : "○"}
+                                        </span>
+                                        <span>{todo.title}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     )}
                 </Scroll>

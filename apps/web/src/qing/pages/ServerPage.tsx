@@ -30,15 +30,23 @@ const Bar: React.FC<{ pct: number; label: string; right?: string; danger?: numbe
 }): React.ReactNode => {
     const p = palette();
     const val = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
-    const color = val >= danger ? p.danger : val >= 60 ? "#e0a030" : p.accent;
+    const color = val >= danger ? p.danger : val >= 60 ? p.warning : p.accent;
     return (
         <div style={{ marginBottom: 10 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 4 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 5 }}>
                 <span style={{ color: p.text }}>{label}</span>
                 <span style={{ color: p.textDim }}>{right ?? `${val.toFixed(1)}%`}</span>
             </div>
-            <div style={{ height: 6, borderRadius: 3, background: p.bgAlt, overflow: "hidden" }}>
-                <div style={{ width: `${val}%`, height: "100%", background: color, borderRadius: 3 }} />
+            <div
+                style={{
+                    height: 7,
+                    borderRadius: 4,
+                    background: p.bgElevated,
+                    border: `1px solid ${p.divider}`,
+                    overflow: "hidden",
+                }}
+            >
+                <div style={{ width: `${val}%`, height: "100%", background: color, borderRadius: 4 }} />
             </div>
         </div>
     );
@@ -100,14 +108,14 @@ const Trend: React.FC<{ points: any[] }> = ({ points }): React.ReactNode => {
                 <path
                     d={line((pt) => Number(pt.mem_pct || 0))}
                     fill="none"
-                    stroke="#e0a030"
+                    stroke={p.warning}
                     strokeWidth="0.6"
                     vectorEffect="non-scaling-stroke"
                 />
             </svg>
-            <div style={{ display: "flex", gap: 16, fontSize: 11.5, color: p.textDim, marginTop: 6 }}>
-                <span style={{ color: p.accent }}>— CPU</span>
-                <span style={{ color: "#e0a030" }}>{_t("qing|text_33c9f2f3")}</span>
+            <div style={{ display: "flex", gap: 16, fontSize: 12, color: p.textDim, marginTop: 8 }}>
+                <span style={{ color: p.accent, fontWeight: 500 }}>— CPU</span>
+                <span style={{ color: p.warning, fontWeight: 500 }}>{_t("qing|text_33c9f2f3")}</span>
                 <span>
                     {_t("qing|text_76e547a8")}
                     {n} {_t("qing|text_3955d1bd")}
@@ -166,18 +174,11 @@ export const ServerPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React
             right={
                 <>
                     <select
+                        className="qing-select"
                         aria-label={_t("qing|text_aee88743")}
                         value={autoSec}
                         onChange={(e) => setAutoSec(Number(e.target.value))}
-                        style={{
-                            fontSize: 12,
-                            padding: "5px 8px",
-                            borderRadius: 8,
-                            border: `1px solid ${p.border}`,
-                            background: p.bgAlt,
-                            color: p.text,
-                            cursor: "pointer",
-                        }}
+                        style={{ fontSize: 12.5, minHeight: 30 }}
                     >
                         <option value={30}>{_t("qing|text_7928ca28")}</option>
                         <option value={60}>{_t("qing|text_52a0cbef")}</option>
@@ -365,22 +366,13 @@ export const ServerPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React
                                 style={{ padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${p.border}` }}
                             >
                                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                    <span
-                                        style={{
-                                            fontSize: 10,
-                                            padding: "1px 6px",
-                                            borderRadius: 4,
-                                            background: p.bgAlt,
-                                            color: p.textDim,
-                                            border: `1px solid ${p.border}`,
-                                            flexShrink: 0,
-                                        }}
-                                    >
+                                    <span className="qing-chip">
                                         {s.kind === "container" ? _t("qing|text_6d23f04b") : _t("qing|text_ec309ab2")}
                                     </span>
                                     <span
                                         style={{
-                                            fontSize: 13,
+                                            fontSize: 13.5,
+                                            fontWeight: 500,
                                             color: s.active ? p.text : p.textDim,
                                             flex: 1,
                                             minWidth: 0,
@@ -388,7 +380,11 @@ export const ServerPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React
                                     >
                                         {s.name}
                                     </span>
-                                    <span style={{ fontSize: 11.5, color: s.active ? p.accent : p.danger }}>
+                                    <span
+                                        className={
+                                            s.active ? "qing-chip qing-chip--success" : "qing-chip qing-chip--danger"
+                                        }
+                                    >
                                         {s.active ? _t("qing|text_1f0eb99b") : _t("qing|text_f006455e")}
                                     </span>
                                 </div>

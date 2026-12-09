@@ -31,7 +31,7 @@ import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
 import { DEFAULT_BASE_URL, hub, loadConfig, saveConfig } from "../hub";
 import { friendlyError } from "../status";
-import { Button, PageHeader, Scroll } from "../ui";
+import { Button, Card, PageHeader, Scroll } from "../ui";
 import { palette } from "../theme";
 import { PluginsPage } from "./PluginsPage";
 import { ModelPage } from "./ModelPage";
@@ -167,14 +167,6 @@ const HubForm: React.FC<{ onBack: () => void; onPaired: () => void }> = ({ onBac
 
     const box: React.CSSProperties = {
         width: "100%",
-        boxSizing: "border-box",
-        padding: "9px 12px",
-        fontSize: 13.5,
-        borderRadius: 8,
-        outline: "none",
-        border: `1px solid ${p.border}`,
-        background: p.bgAlt,
-        color: p.text,
     };
 
     const doPair = async (): Promise<void> => {
@@ -224,13 +216,14 @@ const HubForm: React.FC<{ onBack: () => void; onPaired: () => void }> = ({ onBac
         <>
             <PageHeader title={_t("qing|text_61766385")} subtitle={_t("qing|text_6394f154")} onBack={onBack} />
             <Scroll>
-                <div style={{ maxWidth: 560 }}>
+                <Card style={{ maxWidth: 560, padding: "18px 20px" }}>
                     <div style={{ marginBottom: 16 }}>
-                        <div style={{ fontSize: 12, color: p.textDim, marginBottom: 5 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 500, color: p.text, marginBottom: 6 }}>
                             {_t("qing|text_e0153852")}
                         </div>
                         <div style={{ display: "flex", gap: 8 }}>
                             <input
+                                className="qing-input"
                                 aria-label={_t("qing|text_e0153852")}
                                 value={baseUrl}
                                 onChange={(e) => setBaseUrl(e.target.value)}
@@ -242,44 +235,47 @@ const HubForm: React.FC<{ onBack: () => void; onPaired: () => void }> = ({ onBac
                     </div>
 
                     <div style={{ marginBottom: 16 }}>
-                        <div style={{ fontSize: 12, color: p.textDim, marginBottom: 5 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 500, color: p.text, marginBottom: 6 }}>
                             {_t("qing|text_5cfc08a6")}
                         </div>
                         <div style={{ display: "flex", gap: 10 }}>
                             <input
+                                className="qing-input"
                                 aria-label={_t("qing|text_5cfc08a6")}
                                 value={code}
                                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                                 placeholder={_t("qing|text_7ce6963f")}
                                 inputMode="numeric"
-                                style={{ ...box, width: 160, letterSpacing: 4, fontSize: 16 }}
+                                style={{ width: 160, letterSpacing: 4, fontSize: 16 }}
                             />
                             <Button variant="primary" disabled={busy} onClick={() => void doPair()}>
                                 {busy ? _t("qing|text_d3d21191") : _t("qing|text_7c5cc4dd")}
                             </Button>
                         </div>
-                        <div style={{ fontSize: 11.5, color: p.textDim, marginTop: 6, lineHeight: 1.6 }}>
+                        <div style={{ fontSize: 12, color: p.textDim, marginTop: 6, lineHeight: 1.6 }}>
                             {_t("qing|text_f47e1375")}
                         </div>
                     </div>
 
-                    <div style={{ marginBottom: 6 }}>
+                    <div style={{ marginBottom: 10 }}>
                         <button
                             type="button"
+                            className="qing-btn qing-btn--sm"
                             onClick={() => setAdvanced((v) => !v)}
-                            style={{ fontSize: 12, color: p.accent, cursor: "pointer" }}
+                            style={{ color: p.accent }}
                         >
                             {advanced ? _t("qing|text_07e5d282") : _t("qing|text_752778e5")}
                         </button>
                     </div>
                     {advanced && (
                         <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontSize: 12, color: p.textDim, marginBottom: 5 }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 500, color: p.text, marginBottom: 6 }}>
                                 {_t("qing|text_c4e928b0")}
                             </div>
                             <div style={{ display: "flex", gap: 8 }}>
                                 <input
                                     type="password"
+                                    className="qing-input"
                                     aria-label={_t("qing|text_70133285")}
                                     value={token}
                                     onChange={(e) => setToken(e.target.value)}
@@ -290,7 +286,7 @@ const HubForm: React.FC<{ onBack: () => void; onPaired: () => void }> = ({ onBac
                         </div>
                     )}
 
-                    <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+                    <div style={{ display: "flex", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
                         <Button disabled={busy} onClick={() => void test()}>
                             {_t("qing|text_0a98a48e")}
                         </Button>
@@ -303,38 +299,42 @@ const HubForm: React.FC<{ onBack: () => void; onPaired: () => void }> = ({ onBac
                         >
                             {_t("qing|text_0adada7d")}
                         </Button>
+                        {token && (
+                            <Button
+                                variant="danger"
+                                disabled={busy}
+                                onClick={() => {
+                                    saveConfig({ baseUrl, token: "", persona: initial.persona });
+                                    setToken("");
+                                    setStatus({ ok: true, text: _t("qing|text_b04db03c") });
+                                }}
+                            >
+                                {_t("qing|text_0c02ceca")}
+                            </Button>
+                        )}
                     </div>
-
-                    {token && (
-                        <Button
-                            disabled={busy}
-                            onClick={() => {
-                                saveConfig({ baseUrl, token: "", persona: initial.persona });
-                                setToken("");
-                                setStatus({ ok: true, text: _t("qing|text_b04db03c") });
-                            }}
-                        >
-                            {_t("qing|text_0c02ceca")}
-                        </Button>
-                    )}
 
                     {status && (
                         <div
                             role={status.ok ? "status" : "alert"}
                             style={{
                                 marginTop: 14,
+                                padding: "8px 12px",
+                                borderRadius: 8,
+                                background: status.ok ? p.successSoft : p.dangerSoft,
                                 fontSize: 12.5,
-                                color: status.ok ? p.accent : p.danger,
+                                fontWeight: 500,
+                                color: status.ok ? p.success : p.danger,
                                 wordBreak: "break-word",
                             }}
                         >
                             {status.text}
                         </div>
                     )}
+                </Card>
 
-                    <div style={{ marginTop: 24, fontSize: 11.5, color: p.textDim, lineHeight: 1.7 }}>
-                        {_t("qing|text_2438ea54")}
-                    </div>
+                <div style={{ marginTop: 14, maxWidth: 560, fontSize: 12, color: p.textDim, lineHeight: 1.7 }}>
+                    {_t("qing|text_2438ea54")}
                 </div>
             </Scroll>
         </>
@@ -389,25 +389,23 @@ export const SettingsPage: React.FC<{
         <>
             <PageHeader title={_t("qing|text_df3d58c7")} />
             <Scroll>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 0" }}>
-                    <input
-                        type="checkbox"
-                        checked={spacePanel}
-                        onChange={(event) => {
-                            setSpacePanel(event.target.checked);
-                            setSpacePanelVisible(event.target.checked);
-                        }}
-                    />
-                    {_t("qing|space_panel")}
-                </label>
-                <div
-                    style={{
-                        borderRadius: 12,
-                        background: p.bgAlt,
-                        border: `1px solid ${p.divider}`,
-                        overflow: "hidden",
-                    }}
-                >
+                <div className="qing-list" style={{ marginBottom: 14 }}>
+                    <label
+                        className="qing-list-row qing-list-row--interactive"
+                        style={{ fontSize: 13.5, fontWeight: 500, color: p.text }}
+                    >
+                        <input
+                            type="checkbox"
+                            checked={spacePanel}
+                            onChange={(event) => {
+                                setSpacePanel(event.target.checked);
+                                setSpacePanelVisible(event.target.checked);
+                            }}
+                        />
+                        <span>{_t("qing|space_panel")}</span>
+                    </label>
+                </div>
+                <div className="qing-list">
                     {getMENU().map((item, i) => {
                         if (item === "divider") return <Divider key="divider" />;
                         if (typeof item === "string") {
@@ -416,12 +414,12 @@ export const SettingsPage: React.FC<{
                                 <div
                                     key={item}
                                     style={{
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         fontWeight: 600,
                                         color: p.textDim,
-                                        padding: i === 0 ? "12px 14px 6px" : "16px 14px 6px",
+                                        padding: i === 0 ? "14px 16px 8px" : "16px 16px 8px",
                                         borderTop: i === 0 ? "none" : `1px solid ${p.divider}`,
-                                        letterSpacing: 0.3,
+                                        letterSpacing: 0.2,
                                     }}
                                 >
                                     {title}
@@ -432,23 +430,12 @@ export const SettingsPage: React.FC<{
                             <button
                                 key={item.label}
                                 type="button"
+                                className="qing-list-row qing-list-row--interactive"
                                 onClick={() => {
                                     if (item.action === "route" && item.route) setRoute(item.route);
                                     else if (item.action === "element") openElementSettings(item.elementTab);
                                     else if (item.action === "tab") onNavigateTab?.("services");
                                     else if (item.action === "logout") logout();
-                                }}
-                                style={{
-                                    width: "100%",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 10,
-                                    padding: "11px 14px",
-                                    border: "none",
-                                    borderTop: `1px solid ${p.divider}`,
-                                    background: "transparent",
-                                    cursor: "pointer",
-                                    textAlign: "left",
                                 }}
                             >
                                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -462,12 +449,10 @@ export const SettingsPage: React.FC<{
                                         {item.label}
                                     </div>
                                     {item.desc && (
-                                        <div style={{ fontSize: 11.5, color: p.textDim, marginTop: 2 }}>
-                                            {item.desc}
-                                        </div>
+                                        <div style={{ fontSize: 12, color: p.textDim, marginTop: 2 }}>{item.desc}</div>
                                     )}
                                 </div>
-                                {!item.danger && <span style={{ color: p.textDim, fontSize: 14 }}>›</span>}
+                                {!item.danger && <span style={{ color: p.textDim, fontSize: 15 }}>›</span>}
                             </button>
                         );
                     })}

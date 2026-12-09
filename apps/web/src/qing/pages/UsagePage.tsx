@@ -11,7 +11,7 @@ import { _t } from "../../languageHandler";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { hub } from "../hub";
 import { loadPersonas, type Persona } from "../PersonaPicker";
-import { Button, Card, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { Button, Card, ErrorBox, Loading, PageHeader, Scroll, StatTile, Switch } from "../ui";
 import { palette } from "../theme";
 
 interface UsageBucket {
@@ -80,39 +80,6 @@ function axisLabel(bucket: string, index: number, total: number): string | null 
     }
     return bucket;
 }
-
-const Stat: React.FC<{ label: string; value: string; sub?: string }> = ({ label, value, sub }): React.ReactNode => {
-    const p = palette();
-    return (
-        <div
-            style={{
-                flex: "1 1 130px",
-                minWidth: 0,
-                padding: "12px 14px",
-                borderRadius: 10,
-                background: p.bgAlt,
-                border: `1px solid ${p.border}`,
-            }}
-        >
-            <div style={{ fontSize: 11.5, color: p.textDim }}>{label}</div>
-            <div style={{ fontSize: 19, fontWeight: 600, color: p.text, marginTop: 2 }}>{value}</div>
-            {sub && (
-                <div
-                    style={{
-                        fontSize: 11,
-                        color: p.textDim,
-                        marginTop: 2,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                    }}
-                >
-                    {sub}
-                </div>
-            )}
-        </div>
-    );
-};
 
 const TrendChart: React.FC<{
     buckets: UsageBucket[];
@@ -404,6 +371,7 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
         <>
             {personas.length > 0 && (
                 <select
+                    className="qing-select"
                     aria-label={_t("qing|usage_persona_filter")}
                     value={persona}
                     onChange={(event) => setPersona(event.target.value)}
@@ -417,6 +385,7 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                 </select>
             )}
             <select
+                className="qing-select"
                 aria-label={_t("qing|text_45d97824")}
                 value={range}
                 onChange={(event) => setRange(event.target.value)}
@@ -497,22 +466,23 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             />
             <Scroll>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
-                    <Stat
+                    <StatTile
                         label={_t("qing|text_aaf803e2")}
                         value={`${Math.round(calls)}`}
                         sub={_t("qing|usage_calls_unit")}
                     />
-                    <Stat
+                    <StatTile
                         label="Tokens"
                         value={formatTokens(tin + tout)}
                         sub={_t("qing|usage_in_out", { v0: formatTokens(tin), v1: formatTokens(tout) })}
+                        accent
                     />
-                    <Stat
+                    <StatTile
                         label={_t("qing|usage_cache_hit")}
                         value={`${cacheRate.toFixed(0)}%`}
                         sub={_t("qing|usage_cache_read", { v0: formatTokens(cache) })}
                     />
-                    <Stat
+                    <StatTile
                         label={_t("qing|usage_reasoning_tokens")}
                         value={formatTokens(reason)}
                         sub={_t("qing|usage_reasoning_share", { v0: reasonRate.toFixed(0) })}
@@ -560,30 +530,26 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                     <span style={{ fontSize: 13, fontWeight: 600, color: p.text }}>
                         {_t("qing|usage_model_details")}
                     </span>
-                    <label
+                    <div
                         style={{
                             display: "inline-flex",
                             alignItems: "center",
-                            gap: 6,
-                            fontSize: 12,
+                            gap: 8,
+                            fontSize: 12.5,
                             color: p.textDim,
-                            cursor: "pointer",
                         }}
                     >
                         <span>{_t("qing|usage_include_aux")}</span>
-                        <input
-                            type="checkbox"
-                            role="switch"
-                            aria-checked={includeAux}
-                            aria-label={_t("qing|usage_include_aux")}
+                        <Switch
                             checked={includeAux}
-                            onChange={(event) => setIncludeAux(event.target.checked)}
+                            aria-label={_t("qing|usage_include_aux")}
+                            onChange={setIncludeAux}
                         />
-                    </label>
+                    </div>
                 </div>
-                <Card style={{ padding: "8px 12px", marginBottom: 8 }}>
+                <div className="qing-list" style={{ marginBottom: 8 }}>
                     {byModel.length === 0 ? (
-                        <div style={{ fontSize: 12, color: p.textDim, padding: "6px 2px" }}>
+                        <div style={{ fontSize: 12.5, color: p.textDim, padding: "12px 14px" }}>
                             {_t("qing|usage_no_data")}
                         </div>
                     ) : (
@@ -594,24 +560,16 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                 <button
                                     key={`${m.model ?? i}-${m.provider ?? ""}-${m.host ?? ""}`}
                                     type="button"
+                                    className="qing-list-row qing-list-row--interactive"
                                     onClick={() => setSelectedModel(m)}
-                                    style={{
-                                        display: "block",
-                                        width: "100%",
-                                        textAlign: "left",
-                                        background: "transparent",
-                                        border: "none",
-                                        borderTop: i > 0 ? `1px solid ${p.divider}` : "none",
-                                        padding: "8px 4px",
-                                        cursor: "pointer",
-                                    }}
+                                    style={{ display: "block" }}
                                 >
                                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                         <span
                                             style={{
                                                 flex: 1,
                                                 minWidth: 0,
-                                                fontSize: 13,
+                                                fontSize: 13.5,
                                                 fontWeight: 600,
                                                 color: p.text,
                                                 overflow: "hidden",
@@ -621,7 +579,7 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                         >
                                             {m.model || _t("qing|text_4d8c1c5b")}
                                         </span>
-                                        <span style={{ fontSize: 12, color: p.textDim, flexShrink: 0 }}>
+                                        <span style={{ fontSize: 12.5, color: p.textDim, flexShrink: 0 }}>
                                             {formatTokens(totalTokens)} ›
                                         </span>
                                     </div>
@@ -629,23 +587,13 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                         style={{
                                             display: "flex",
                                             alignItems: "center",
-                                            gap: 6,
+                                            gap: 8,
                                             marginTop: 4,
                                             flexWrap: "wrap",
                                         }}
                                     >
-                                        <span
-                                            style={{
-                                                fontSize: 10.5,
-                                                padding: "1px 6px",
-                                                borderRadius: 4,
-                                                background: p.accentSoft,
-                                                color: p.accent,
-                                            }}
-                                        >
-                                            {provText}
-                                        </span>
-                                        <span style={{ fontSize: 11, color: p.textDim }}>
+                                        <span className="qing-chip qing-chip--accent">{provText}</span>
+                                        <span style={{ fontSize: 11.5, color: p.textDim }}>
                                             {_t("qing|usage_model_row_summary", {
                                                 v0: String(Math.round(num(m.calls))),
                                                 v1: formatTokens(m.input_tokens),
@@ -658,7 +606,7 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                             );
                         })
                     )}
-                </Card>
+                </div>
                 <div style={{ fontSize: 11, color: p.textDim }}>{_t("qing|usage_model_hint")}</div>
             </Scroll>
 
@@ -667,36 +615,15 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                     role="dialog"
                     aria-modal="true"
                     aria-label={selectedModelName}
+                    className="qing-modal-backdrop"
                     onClick={(event) => {
                         if (event.target === event.currentTarget) setSelectedModel(null);
                     }}
                     onKeyDown={(event) => {
                         if (event.key === "Escape") setSelectedModel(null);
                     }}
-                    style={{
-                        position: "fixed",
-                        inset: 0,
-                        background: "rgba(0, 0, 0, 0.45)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        padding: 20,
-                        zIndex: 4000,
-                    }}
                 >
-                    <div
-                        style={{
-                            width: "100%",
-                            maxWidth: 520,
-                            maxHeight: "90vh",
-                            overflowY: "auto",
-                            borderRadius: 12,
-                            background: p.bg,
-                            border: `1px solid ${p.border}`,
-                            padding: 20,
-                            boxSizing: "border-box",
-                        }}
-                    >
+                    <div className="qing-modal-sheet">
                         <div
                             style={{
                                 display: "flex",
@@ -737,7 +664,7 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                         <TrendChart buckets={buckets} values={selectedCallSeries} tokenAxis={false} height={110} />
 
                         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
-                            <Stat
+                            <StatTile
                                 label={_t("qing|usage_model_tokens")}
                                 value={formatTokens(num(selectedModel.input_tokens) + num(selectedModel.output_tokens))}
                                 sub={_t("qing|usage_in_out", {
@@ -745,7 +672,7 @@ export const UsagePage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                     v1: formatTokens(selectedModel.output_tokens),
                                 })}
                             />
-                            <Stat
+                            <StatTile
                                 label={_t("qing|usage_calls_count")}
                                 value={`${Math.round(num(selectedModel.calls))}`}
                                 sub={_t("qing|usage_model_cache", {

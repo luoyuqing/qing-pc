@@ -166,16 +166,13 @@ const CredentialSelector: React.FC<{
                                             <button
                                                 key={c.name}
                                                 type="button"
+                                                className="qing-pill"
                                                 aria-pressed={selected}
                                                 onClick={() => onKeyEnvChange(c.name)}
                                                 style={{
-                                                    font: "var(--cpd-font-body-xs-regular)",
-                                                    padding: "3px 9px",
-                                                    borderRadius: 999,
-                                                    cursor: "pointer",
-                                                    border: `1px solid ${selected ? p.accent : p.divider}`,
-                                                    background: selected ? p.accentSoft : p.bgAlt,
-                                                    color: selected ? p.accent : p.text,
+                                                    fontSize: 12,
+                                                    minHeight: 28,
+                                                    padding: "3px 10px",
                                                 }}
                                             >
                                                 {c.name}
@@ -662,11 +659,12 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
     const inputStyle: React.CSSProperties = {
         width: "100%",
         boxSizing: "border-box",
-        padding: "6px 9px",
-        fontSize: 12.5,
-        borderRadius: 7,
-        border: `1px solid ${p.divider}`,
-        background: p.bg,
+        padding: "6px 10px",
+        fontSize: 13,
+        minHeight: 32,
+        borderRadius: 8,
+        border: `1px solid ${p.border}`,
+        background: p.bgElevated,
         color: p.text,
         outline: "none",
     };
@@ -714,14 +712,8 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                             {_t("qing|text_52f79fed")}
                         </span>
                         <span
-                            style={{
-                                marginLeft: "auto",
-                                font: "var(--cpd-font-body-xs-semibold)",
-                                color: cur.has_key ? p.accent : p.danger,
-                                padding: "2px 8px",
-                                borderRadius: 999,
-                                background: p.bg,
-                            }}
+                            className={cur.has_key ? "qing-chip qing-chip--success" : "qing-chip qing-chip--danger"}
+                            style={{ marginLeft: "auto" }}
                         >
                             {cur.has_key ? _t("qing|text_7e358a91") : _t("qing|text_3bb6c086")}
                         </span>
@@ -983,28 +975,12 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                     {c.label || c.model || c.key}
                                                 </span>
                                                 {active && (
-                                                    <span
-                                                        style={{
-                                                            font: "var(--cpd-font-body-xs-semibold)",
-                                                            color: p.accent,
-                                                            background: p.accentSoft,
-                                                            padding: "2px 8px",
-                                                            borderRadius: 999,
-                                                        }}
-                                                    >
+                                                    <span className="qing-chip qing-chip--accent">
                                                         {_t("qing|text_fa48e893")}
                                                     </span>
                                                 )}
                                                 {reasoningBadge && (
-                                                    <span
-                                                        style={{
-                                                            font: "var(--cpd-font-body-xs-regular)",
-                                                            color: p.textDim,
-                                                            border: `1px solid ${p.divider}`,
-                                                            padding: "1px 6px",
-                                                            borderRadius: 4,
-                                                        }}
-                                                    >
+                                                    <span className="qing-chip">
                                                         {_t("qing|reasoning_badge", { v0: reasoningBadge })}
                                                     </span>
                                                 )}
@@ -1054,65 +1030,39 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                         )}
                                         {c.shared_endpoint && <span>{_t("qing|text_c3196258")}</span>}
                                         <span style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
-                                            <button
-                                                type="button"
+                                            <Button
+                                                size="sm"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     if (editing) setEditingKey(null);
                                                     else startEditCandidate(c);
                                                 }}
-                                                style={{
-                                                    font: "var(--cpd-font-body-xs-regular)",
-                                                    padding: "3px 9px",
-                                                    borderRadius: 6,
-                                                    cursor: "pointer",
-                                                    border: `1px solid ${p.divider}`,
-                                                    background: "transparent",
-                                                    color: p.text,
-                                                }}
                                             >
                                                 {editing ? _t("qing|text_2cd0f3be") : _t("qing|text_05183656")}
-                                            </button>
-                                            <button
-                                                type="button"
+                                            </Button>
+                                            <Button
+                                                size="sm"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     void testOne(c.key);
                                                 }}
                                                 disabled={busy === `test:${c.key}`}
-                                                style={{
-                                                    font: "var(--cpd-font-body-xs-regular)",
-                                                    padding: "3px 9px",
-                                                    borderRadius: 6,
-                                                    cursor: "pointer",
-                                                    border: `1px solid ${p.divider}`,
-                                                    background: "transparent",
-                                                    color: p.textDim,
-                                                }}
                                             >
                                                 {busy === `test:${c.key}`
                                                     ? _t("qing|text_458748c7")
                                                     : _t("qing|text_6aa8f49c")}
-                                            </button>
-                                            <button
-                                                type="button"
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="danger"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     void removeOne(c);
                                                 }}
                                                 disabled={busy === `del:${c.key}`}
-                                                style={{
-                                                    font: "var(--cpd-font-body-xs-regular)",
-                                                    padding: "3px 9px",
-                                                    borderRadius: 6,
-                                                    cursor: "pointer",
-                                                    border: `1px solid ${p.divider}`,
-                                                    background: "transparent",
-                                                    color: p.danger,
-                                                }}
                                             >
                                                 {_t("qing|text_2f9daa82")}
-                                            </button>
+                                            </Button>
                                         </span>
                                     </div>
                                     {selected && !editing && (
@@ -1585,25 +1535,14 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                         </div>
                     </Card>
                 ) : Array.isArray(data?.fallback) && data.fallback.length > 0 ? (
-                    <div
-                        style={{
-                            borderRadius: 12,
-                            background: p.bgAlt,
-                            border: `1px solid ${p.divider}`,
-                            overflow: "hidden",
-                        }}
-                    >
+                    <div className="qing-list">
                         {data.fallback.map((f: any, i: number) => (
                             <div
                                 key={typeof f === "string" ? f : f.key || f.model || i}
+                                className="qing-list-row"
                                 style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 8,
                                     font: "var(--cpd-font-body-sm-regular)",
                                     color: p.text,
-                                    padding: "10px 14px",
-                                    borderTop: i === 0 ? "none" : `1px solid ${p.divider}`,
                                 }}
                             >
                                 <span style={{ font: "var(--cpd-font-body-xs-semibold)", color: p.textDim }}>
@@ -1622,26 +1561,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                 )}
             </Scroll>
             {toast && (
-                <div
-                    role="status"
-                    aria-live="polite"
-                    style={{
-                        position: "fixed",
-                        left: "50%",
-                        bottom: 24,
-                        transform: "translateX(-50%)",
-                        zIndex: 1000,
-                        maxWidth: "min(460px, calc(100vw - 32px))",
-                        padding: "10px 16px",
-                        borderRadius: 10,
-                        background: p.text,
-                        color: p.bg,
-                        fontSize: 13,
-                        fontWeight: 500,
-                        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.22)",
-                        pointerEvents: "none",
-                    }}
-                >
+                <div role="status" aria-live="polite" className="qing-toast">
                     {toast}
                 </div>
             )}

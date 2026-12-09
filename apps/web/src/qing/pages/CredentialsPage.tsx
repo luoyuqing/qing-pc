@@ -16,7 +16,7 @@ import { _t } from "../../languageHandler";
 import React, { useCallback, useEffect, useState } from "react";
 import { confirmAction } from "../dialogs";
 import { hub, itemsOf } from "../hub";
-import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { Button, Card, Empty, ErrorBox, Loading, PageHeader, Scroll, SearchInput } from "../ui";
 import { palette } from "../theme";
 
 export const CredentialsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.ReactNode => {
@@ -127,25 +127,16 @@ export const CredentialsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): 
         pw?: boolean,
     ): React.ReactNode => (
         <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 12, color: p.textDim, marginBottom: 5 }}>{label}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 500, color: p.text, marginBottom: 5 }}>{label}</div>
             <input
+                className="qing-input"
                 type={pw ? "password" : "text"}
                 aria-label={label}
                 autoComplete="off"
                 value={val}
                 placeholder={ph}
                 onChange={(e) => onChange(e.target.value)}
-                style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "8px 12px",
-                    fontSize: 13,
-                    borderRadius: 8,
-                    border: `1px solid ${p.border}`,
-                    background: p.bgAlt,
-                    color: p.text,
-                    outline: "none",
-                }}
+                style={{ width: "100%" }}
             />
         </div>
     );
@@ -224,25 +215,12 @@ export const CredentialsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): 
                 </div>
             )}
 
-            <div style={{ padding: "0 24px 12px" }}>
-                <input
-                    type="search"
+            <div style={{ padding: "0 24px 12px", maxWidth: 420 }}>
+                <SearchInput
                     aria-label={_t("qing|text_7fc00d2a")}
                     placeholder={_t("qing|text_de63bc02")}
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    style={{
-                        width: "100%",
-                        maxWidth: 400,
-                        boxSizing: "border-box",
-                        padding: "8px 12px",
-                        fontSize: 13,
-                        borderRadius: 8,
-                        border: `1px solid ${p.divider}`,
-                        background: p.bgAlt,
-                        color: p.text,
-                        outline: "none",
-                    }}
+                    onChange={setQuery}
                 />
             </div>
             {loading ? (
@@ -278,18 +256,13 @@ export const CredentialsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): 
                                         {c.name}
                                     </span>
                                     <span
-                                        style={{
-                                            fontSize: 11,
-                                            color: c.resolved ? p.accent : p.danger,
-                                            padding: "2px 8px",
-                                            borderRadius: 999,
-                                            background: p.bg,
-                                            flexShrink: 0,
-                                        }}
+                                        className={
+                                            c.resolved ? "qing-chip qing-chip--success" : "qing-chip qing-chip--danger"
+                                        }
                                     >
                                         {c.resolved ? _t("qing|text_769054c1") : _t("qing|text_65364e6f")}
                                     </span>
-                                    <span style={{ fontSize: 11, color: p.textDim, flexShrink: 0 }}>
+                                    <span style={{ fontSize: 12, color: p.textDim, flexShrink: 0 }}>
                                         {c.in_system
                                             ? _t("qing|text_72bf5d29")
                                             : c.in_user
@@ -299,10 +272,15 @@ export const CredentialsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): 
                                             ? _t("qing|text_6d95c8bd", { v0: c.references.length })
                                             : ""}
                                     </span>
-                                    <Button disabled={Boolean(busy)} onClick={() => startEdit(c)}>
+                                    <Button size="sm" disabled={Boolean(busy)} onClick={() => startEdit(c)}>
                                         {_t("qing|text_05183656")}
                                     </Button>
-                                    <Button disabled={busy === c.name} onClick={() => void remove(c)}>
+                                    <Button
+                                        size="sm"
+                                        variant="danger"
+                                        disabled={busy === c.name}
+                                        onClick={() => void remove(c)}
+                                    >
                                         {busy === c.name ? "…" : _t("qing|text_2f9daa82")}
                                     </Button>
                                 </div>
