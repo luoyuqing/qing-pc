@@ -19,9 +19,23 @@ export interface HubConfig {
     persona: string;
 }
 
-export const DEFAULT_BASE_URL = "http://192.168.1.10:8787";
+/**
+ * 默认 hub 入口：公网域名 → nginx 443 → device-hub(127.0.0.1:8787)。
+ * device-hub 只监听回环，局域网 IP:8787 从别的机器连不上；且 Bearer token 不能走明文 HTTP。
+ * 历史版本曾写死开发机地址 http://192.168.1.10:8787，见 LEGACY_BASE_URLS。
+ */
+export const DEFAULT_BASE_URL = "https://hub.3585616.xyz";
+
+/** 旧版本写死的开发机地址：存量配置里存着它时自动迁到 DEFAULT_BASE_URL。 */
+const LEGACY_BASE_URLS = new Set(["http://192.168.1.10:8787"]);
 
 const STORAGE_KEY = "qing.hub.config";
+
+function normalizeBaseUrl(value: unknown): string {
+    const raw = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+    if (!raw || LEGACY_BASE_URLS.has(raw)) return DEFAULT_BASE_URL;
+    return raw;
+}
 
 export function loadConfig(): HubConfig {
     try {
@@ -31,10 +45,7 @@ export function loadConfig(): HubConfig {
             if (!parsed || typeof parsed !== "object") throw new Error("Invalid configuration");
             const values = parsed as Record<string, unknown>;
             return {
-                baseUrl: (typeof values.baseUrl === "string" && values.baseUrl.trim()
-                    ? values.baseUrl.trim()
-                    : DEFAULT_BASE_URL
-                ).replace(/\/+$/, ""),
+                baseUrl: normalizeBaseUrl(values.baseUrl),
                 token: typeof values.token === "string" ? values.token : "",
                 persona: typeof values.persona === "string" && values.persona ? values.persona : "default",
             };
