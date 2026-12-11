@@ -100,6 +100,30 @@ function filterKeyCredentials(raw: unknown): CredentialOption[] {
         .map((item) => ({ name: `${item.name}` }));
 }
 
+const AUXILIARY_CURRENT_VALUE = "__current__";
+
+/**
+ * Match an auxiliary model entry to a candidate in the pool by `model + base_url`
+ * (or `candidate_key` / `key` when model is absent), returning `AUXILIARY_CURRENT_VALUE`
+ * when no candidate matches.
+ */
+function matchAuxiliaryCandidateKey(aux: any, candidates: any[]): string {
+    const auxModel = `${aux?.model ?? ""}`.trim();
+    const auxBase = `${aux?.base_url ?? ""}`.trim();
+    if (auxModel) {
+        const byEndpoint = candidates.find(
+            (c) => `${c?.model ?? ""}`.trim() === auxModel && `${c?.base_url ?? ""}`.trim() === auxBase,
+        );
+        if (byEndpoint?.key) return `${byEndpoint.key}`;
+    }
+    const explicitKey = `${aux?.candidate_key ?? (!auxModel ? (aux?.key ?? "") : "")}`.trim();
+    if (explicitKey) {
+        const byKey = candidates.find((c) => `${c?.key ?? ""}`.trim() === explicitKey);
+        if (byKey?.key) return `${byKey.key}`;
+    }
+    return AUXILIARY_CURRENT_VALUE;
+}
+
 const CredentialSelector: React.FC<{
     keyEnv: string;
     onKeyEnvChange: (value: string) => void;
@@ -480,6 +504,35 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             setError((e as Error).message);
         }
         setBusy(null);
+    };
+
+    const switchAuxiliary = async (aux: any, candidateKey: string): Promise<void> => {
+        if (!candidateKey || candidateKey === AUXILIARY_CURRENT_VALUE) return;
+        const cand = candidates.find((c) => `${c?.key ?? ""}` === candidateKey);
+        if (!cand) return;
+        const auxKey = `${aux.key || ""}`;
+        const auxLabel = aux.label || aux.key || aux.model;
+        const candLabel = cand.label || cand.model || cand.key;
+        setBusy(`aux:${auxKey}`);
+        setError(null);
+        setSwitchNotice(null);
+        try {
+            await hub.saveAuxiliary(persona, {
+                key: auxKey,
+                model: cand.model || "",
+                base_url: cand.base_url || "",
+                key_env: cand.key_env || "",
+                scope: "persona",
+            });
+            await load();
+            setSwitchNotice(_t("qing|auxiliary_switched", { v0: auxLabel, v1: candLabel }));
+        } catch (e) {
+            const msg = _t("qing|text_2ecda40c", { v0: (e as Error).message });
+            setError(msg);
+            showFloatingToast(msg);
+        } finally {
+            setBusy(null);
+        }
     };
 
     const startEditCandidate = (c: any): void => {
@@ -1321,41 +1374,90 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                 alignItems: "stretch",
                             }}
                         >
-                            {auxiliaryList.map((aux, i) => (
-                                <Card
-                                    key={aux.key || aux.model || i}
-                                    style={{
-                                        height: "100%",
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        gap: 6,
-                                    }}
-                                >
-                                    <div style={{ font: "var(--cpd-font-body-md-semibold)", color: p.text }}>
-                                        {aux.label || aux.key || aux.model}
-                                    </div>
-                                    <div
+                            {auxiliaryList.map((aux, i) => {
+                                const auxTitle = aux.label || aux.key || aux.model;
+                                const auxSummary = [aux.model, aux.base_url].filter(Boolean).join(" · ") || "—";
+                                const selectedCandidateKey = matchAuxiliaryCandidateKey(aux, candidates);
+                                const isAuxBusy = busy === `aux:${aux.key || ""}`;
+                                const noCandidates = candidates.length === 0;
+                                return (
+                                    <Card
+                                        key={aux.key || aux.model || i}
                                         style={{
-                                            font: "var(--cpd-font-body-sm-regular)",
-                                            color: p.textDim,
-                                            wordBreak: "break-all",
-                                        }}
-                                    >
-                                        {[aux.model, aux.base_url].filter(Boolean).join(" · ") || "—"}
-                                    </div>
-                                    <div
-                                        style={{
-                                            marginTop: "auto",
-                                            paddingTop: 8,
-                                            borderTop: `1px solid ${p.divider}`,
+                                            height: "100%",
                                             display: "flex",
-                                            justifyContent: "flex-end",
+                                            flexDirection: "column",
+                                            gap: 6,
                                         }}
                                     >
-                                        <Button onClick={() => setConfigure(true)}>{_t("qing|text_05183656")}</Button>
-                                    </div>
-                                </Card>
-                            ))}
+                                        <div style={{ font: "var(--cpd-font-body-md-semibold)", color: p.text }}>
+                                            {auxTitle}
+                                        </div>
+                                        <div
+                                            style={{
+                                                font: "var(--cpd-font-body-sm-regular)",
+                                                color: p.textDim,
+                                                wordBreak: "break-all",
+                                            }}
+                                        >
+                                            {auxSummary}
+                                        </div>
+                                        <div
+                                            style={{
+                                                marginTop: "auto",
+                                                paddingTop: 8,
+                                                borderTop: `1px solid ${p.divider}`,
+                                                display: "flex",
+                                                flexDirection: "column",
+                                                gap: 4,
+                                            }}
+                                        >
+                                            <select
+                                                aria-label={_t("qing|auxiliary_select_label", { v0: auxTitle })}
+                                                value={selectedCandidateKey}
+                                                disabled={noCandidates || isAuxBusy}
+                                                onChange={(e) => void switchAuxiliary(aux, e.target.value)}
+                                                style={{
+                                                    ...inputStyle,
+                                                    opacity: noCandidates || isAuxBusy ? 0.6 : 1,
+                                                    cursor: noCandidates || isAuxBusy ? "not-allowed" : "pointer",
+                                                }}
+                                            >
+                                                {selectedCandidateKey === AUXILIARY_CURRENT_VALUE && (
+                                                    <option value={AUXILIARY_CURRENT_VALUE}>
+                                                        {noCandidates && auxSummary === "—"
+                                                            ? _t("qing|auxiliary_no_candidates")
+                                                            : auxSummary}
+                                                    </option>
+                                                )}
+                                                {candidates.map((c) => {
+                                                    const cTitle = c.label || c.model || c.key;
+                                                    const cDetail = [c.model, c.base_url].filter(Boolean).join(" · ");
+                                                    const optionText =
+                                                        cDetail && cDetail !== cTitle
+                                                            ? `${cTitle} (${cDetail})`
+                                                            : cTitle;
+                                                    return (
+                                                        <option key={c.key} value={c.key}>
+                                                            {optionText}
+                                                        </option>
+                                                    );
+                                                })}
+                                            </select>
+                                            {noCandidates && (
+                                                <div
+                                                    style={{
+                                                        font: "var(--cpd-font-body-xs-regular)",
+                                                        color: p.textDim,
+                                                    }}
+                                                >
+                                                    {_t("qing|auxiliary_no_candidates")}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </Card>
+                                );
+                            })}
                         </div>
                     </>
                 )}

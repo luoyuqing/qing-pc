@@ -856,4 +856,150 @@ describe("Qing page workflows", () => {
         expect(screen.getByRole("button", { name: "复制原始数据" })).toBeVisible();
         expect(screen.getByRole("button", { name: "编辑" })).toBeVisible();
     });
+
+    it("renders auxiliary model dropdown from candidates, matches current value, and saves on change", async () => {
+        const updatedBundle = {
+            model: { key: "c1", label: "默认候选", model: "m1", base_url: "https://a.test/v1" },
+            candidates: [
+                { key: "c1", label: "默认候选", model: "m1", base_url: "https://a.test/v1", key_env: "KEY_A" },
+                { key: "c2", label: "快速模型", model: "m2", base_url: "https://b.test/v1", key_env: "KEY_B" },
+            ],
+            auxiliary: [
+                {
+                    key: "compression",
+                    label: "上下文压缩",
+                    model: "m1",
+                    base_url: "https://a.test/v1",
+                    key_env: "KEY_A",
+                },
+                {
+                    key: "vision",
+                    label: "识图",
+                    model: "legacy-vision",
+                    base_url: "https://legacy.test/v1",
+                },
+            ],
+        };
+        vi.mocked(hub.agentBundle)
+            .mockResolvedValueOnce({
+                ...updatedBundle,
+                auxiliary: [
+                    {
+                        key: "compression",
+                        label: "上下文压缩",
+                        model: "m1",
+                        base_url: "https://a.test/v1",
+                        key_env: "KEY_A",
+                    },
+                    {
+                        key: "vision",
+                        label: "识图",
+                        model: "legacy-vision",
+                        base_url: "https://legacy.test/v1",
+                    },
+                ],
+            })
+            .mockResolvedValueOnce({
+                ...updatedBundle,
+                auxiliary: [
+                    {
+                        key: "compression",
+                        label: "上下文压缩",
+                        model: "m2",
+                        base_url: "https://b.test/v1",
+                        key_env: "KEY_B",
+                    },
+                    {
+                        key: "vision",
+                        label: "识图",
+                        model: "legacy-vision",
+                        base_url: "https://legacy.test/v1",
+                    },
+                ],
+            });
+
+        const saveDeferred = deferred<unknown>();
+        vi.mocked(hub.saveAuxiliary).mockReturnValue(saveDeferred.promise);
+
+        render(<ModelPage />);
+
+        const compressionSelect = (await screen.findByLabelText("选择 上下文压缩 模型")) as HTMLSelectElement;
+        const visionSelect = screen.getByLabelText("选择 识图 模型") as HTMLSelectElement;
+
+        // Matched by model + base_url
+        expect(compressionSelect.value).toBe("c1");
+        expect(compressionSelect.options.length).toBe(2);
+        expect(compressionSelect.options[0].text).toContain("默认候选");
+        expect(compressionSelect.options[1].text).toContain("快速模型");
+
+        // Unmatched auxiliary model keeps current value displayed
+        expect(visionSelect.value).toBe("__current__");
+        expect(visionSelect.options[0].text).toContain("legacy-vision · https://legacy.test/v1");
+
+        // Selecting a candidate immediately calls saveAuxiliary and disables while busy
+        fireEvent.change(compressionSelect, { target: { value: "c2" } });
+        expect(compressionSelect).toBeDisabled();
+        expect(hub.saveAuxiliary).toHaveBeenCalledWith("default", {
+            key: "compression",
+            model: "m2",
+            base_url: "https://b.test/v1",
+            key_env: "KEY_B",
+            scope: "persona",
+        });
+
+        saveDeferred.resolve({ ok: true });
+        expect(await screen.findByText("已将「上下文压缩」切换为 快速模型，下一轮对话生效")).toBeVisible();
+        await waitFor(() =>
+            expect((screen.getByLabelText("选择 上下文压缩 模型") as HTMLSelectElement).value).toBe("c2"),
+        );
+    });
+
+    it("shows error and keeps previous auxiliary selection when saveAuxiliary fails", async () => {
+        vi.mocked(hub.agentBundle).mockResolvedValue({
+            model: { key: "c1", label: "默认候选", model: "m1", base_url: "https://a.test/v1" },
+            candidates: [
+                { key: "c1", label: "默认候选", model: "m1", base_url: "https://a.test/v1", key_env: "KEY_A" },
+                { key: "c2", label: "快速模型", model: "m2", base_url: "https://b.test/v1", key_env: "KEY_B" },
+            ],
+            auxiliary: [
+                {
+                    key: "compression",
+                    label: "上下文压缩",
+                    model: "m1",
+                    base_url: "https://a.test/v1",
+                },
+            ],
+        });
+        vi.mocked(hub.saveAuxiliary).mockRejectedValue(new Error("保存超时"));
+
+        render(<ModelPage />);
+
+        const select = (await screen.findByLabelText("选择 上下文压缩 模型")) as HTMLSelectElement;
+        expect(select.value).toBe("c1");
+
+        fireEvent.change(select, { target: { value: "c2" } });
+        expect(await screen.findByRole("alert")).toHaveTextContent("修改失败：保存超时");
+        expect((screen.getByLabelText("选择 上下文压缩 模型") as HTMLSelectElement).value).toBe("c1");
+    });
+
+    it("disables auxiliary dropdown and shows hint when candidate pool is empty", async () => {
+        vi.mocked(hub.agentBundle).mockResolvedValue({
+            model: {},
+            candidates: [],
+            auxiliary: [
+                {
+                    key: "compression",
+                    label: "上下文压缩",
+                    model: "m1",
+                    base_url: "https://a.test/v1",
+                },
+            ],
+        });
+
+        render(<ModelPage />);
+
+        const select = (await screen.findByLabelText("选择 上下文压缩 模型")) as HTMLSelectElement;
+        expect(select).toBeDisabled();
+        expect(screen.getByText("暂无候选模型，请先在上方添加候选")).toBeVisible();
+    });
 });
