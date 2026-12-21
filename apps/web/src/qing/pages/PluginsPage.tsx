@@ -10,7 +10,7 @@ Please see LICENSE in the repository root for full details.
 import { _t } from "../../languageHandler";
 import React, { useCallback, useEffect, useState } from "react";
 import { hub, itemsOf, loadConfig, saveConfig } from "../hub";
-import { PersonaPicker } from "../PersonaPicker";
+import { PersonaPicker, loadPersonas, type Persona } from "../PersonaPicker";
 import { Button, Empty, ErrorBox, Loading, PageHeader, Scroll, Switch } from "../ui";
 import { palette } from "../theme";
 
@@ -39,6 +39,7 @@ function saveProfileOverrides(persona: string, map: Record<string, boolean>): vo
 
 export const PluginsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.ReactNode => {
     const [persona, setPersona] = useState(loadConfig().persona);
+    const [personas, setPersonas] = useState<Persona[]>([]);
     const [items, setItems] = useState<any[]>([]);
     const [overrides, setOverrides] = useState<Record<string, boolean>>(() =>
         loadProfileOverrides(loadConfig().persona),
@@ -46,6 +47,18 @@ export const PluginsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const p = palette();
+
+    useEffect(() => {
+        let alive = true;
+        void loadPersonas().then((list) => {
+            if (alive) setPersonas(list);
+        });
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    const personaLabel = personas.find((x) => x.id === persona)?.label || persona;
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -64,6 +77,8 @@ export const PluginsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
     }, [load]);
 
     const changePersona = (nextPersona: string): void => {
+        if (nextPersona === persona) return;
+        setItems([]);
         setPersona(nextPersona);
         setOverrides(loadProfileOverrides(nextPersona));
         saveConfig({ ...loadConfig(), persona: nextPersona });
@@ -145,8 +160,26 @@ export const PluginsPage: React.FC<{ onBack?: () => void }> = ({ onBack }): Reac
                 <Empty text={_t("qing|text_70a40a53")} />
             ) : (
                 <Scroll>
-                    {renderGroup(_t("qing|plugins_installed", { v0: String(installed.length) }), installed)}
+                    {renderGroup(
+                        _t("qing|plugins_installed", { v0: personaLabel, v1: String(installed.length) }),
+                        installed,
+                    )}
+                    {installed.length === 0 && (
+                        <div style={{ marginBottom: 18 }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 600, color: p.textDim, marginBottom: 8 }}>
+                                {_t("qing|plugins_installed", { v0: personaLabel, v1: "0" })}
+                            </div>
+                            <div className="qing-list">
+                                <div className="qing-list-row" style={{ fontSize: 12.5, color: p.textDim }}>
+                                    {_t("qing|plugins_installed_empty", { v0: personaLabel })}
+                                </div>
+                            </div>
+                        </div>
+                    )}
                     {renderGroup(_t("qing|plugins_builtin", { v0: String(builtin.length) }), builtin)}
+                    <div style={{ fontSize: 11.5, color: p.textDim, lineHeight: 1.6, marginTop: 4 }}>
+                        {_t("qing|plugins_scope_note")}
+                    </div>
                 </Scroll>
             )}
         </>

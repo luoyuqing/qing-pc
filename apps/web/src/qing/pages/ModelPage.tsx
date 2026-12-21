@@ -13,8 +13,8 @@ import { statusLabel } from "../status";
 import { confirmAction, editText } from "../dialogs";
 import { QingPanel } from "../QingPanel";
 import { HubError, hub, itemsOf, loadConfig, saveConfig } from "../hub";
-import { PersonaPicker } from "../PersonaPicker";
-import { Button, Card, ErrorBox, Loading, PageHeader, Scroll } from "../ui";
+import { PersonaPicker, loadPersonas, type Persona } from "../PersonaPicker";
+import { Button, Card, ErrorBox, Loading, PageHeader, Scroll, Switch } from "../ui";
 import { palette } from "../theme";
 
 interface CredentialOption {
@@ -98,6 +98,12 @@ function filterKeyCredentials(raw: unknown): CredentialOption[] {
             return name.includes("KEY") || name.includes("TOKEN") || name.includes("SECRET");
         })
         .map((item) => ({ name: `${item.name}` }));
+}
+
+function candidateScopes(c: any): string[] {
+    const raw = c?.scopes ?? c?.personas;
+    if (!Array.isArray(raw)) return [];
+    return raw.map((x) => `${x ?? ""}`.trim()).filter(Boolean);
 }
 
 const AUXILIARY_CURRENT_VALUE = "__current__";
@@ -290,6 +296,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
     const [editUseNewEnv, setEditUseNewEnv] = useState(false);
     const [editNewEnvVal, setEditNewEnvVal] = useState("");
     const [editReasoning, setEditReasoning] = useState<ReasoningEffort>("medium");
+    const [editAllScopes, setEditAllScopes] = useState(false);
     const [editFieldErrors, setEditFieldErrors] = useState<{ model?: string; baseUrl?: string; newEnv?: string }>({});
     const [adding, setAdding] = useState(false);
     const [nk, setNk] = useState("");
@@ -298,6 +305,8 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
     const [nb, setNb] = useState("");
     const [ne, setNe] = useState("");
     const [addReasoning, setAddReasoning] = useState<ReasoningEffort>("medium");
+    const [addAllScopes, setAddAllScopes] = useState(true);
+    const [personas, setPersonas] = useState<Persona[]>([]);
     const [addUseNewEnv, setAddUseNewEnv] = useState(false);
     const [addNewEnvVal, setAddNewEnvVal] = useState("");
     const [addFieldErrors, setAddFieldErrors] = useState<{
@@ -352,6 +361,16 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             generation.current++;
         };
     }, [load, tick]);
+
+    useEffect(() => {
+        let alive = true;
+        void loadPersonas().then((list) => {
+            if (alive) setPersonas(list);
+        });
+        return () => {
+            alive = false;
+        };
+    }, []);
 
     useEffect(() => {
         return () => {
@@ -465,7 +484,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                 base_url: baseUrl,
                 reasoning_effort: addReasoning,
                 key_env: ne.trim() || undefined,
-                scope: "persona",
+                scope: addAllScopes ? "all" : "persona",
             };
             if (addUseNewEnv) {
                 payload.new_env_value = addNewEnvVal.trim();
@@ -477,6 +496,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             setNb("");
             setNe("");
             setAddReasoning("medium");
+            setAddAllScopes(true);
             setAddUseNewEnv(false);
             setAddNewEnvVal("");
             setAddFieldErrors({});
@@ -542,6 +562,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
         setEditBaseVal(c.base_url || "");
         setEditKeyEnvVal(c.key_env || "");
         setEditReasoning(normalizeReasoning(c.reasoning_effort));
+        setEditAllScopes(candidateScopes(c).length > 1);
         setEditUseNewEnv(false);
         setEditNewEnvVal("");
         setEditFieldErrors({});
@@ -580,7 +601,7 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
             if (editUseNewEnv) {
                 fields.new_env_value = editNewEnvVal.trim();
             }
-            await hub.updateCandidate(c.key, persona, fields, "persona");
+            await hub.updateCandidate(c.key, persona, fields, editAllScopes ? "all" : "persona");
             setEditingKey(null);
             setEditUseNewEnv(false);
             setEditNewEnvVal("");
@@ -708,6 +729,17 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                 ...(typeof v === "object" && v !== null ? v : {}),
             }))
           : [];
+
+    const editSyncHint = (c: any): string => {
+        const scopes = candidateScopes(c);
+        if (scopes.length > 1) {
+            const labelMap = new Map(personas.map((item) => [item.id, item.label]));
+            const names = scopes.map((id) => labelMap.get(id) || id).join("、");
+            return _t("qing|candidate_sync_edit_hint_multi", { v0: names });
+        }
+        if (scopes.length === 1) return _t("qing|candidate_sync_edit_hint_single");
+        return _t("qing|candidate_sync_edit_hint_generic");
+    };
 
     const inputStyle: React.CSSProperties = {
         width: "100%",
@@ -972,6 +1004,34 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                     inputStyle={inputStyle}
                                     dangerColor={p.danger}
                                 />
+                            </div>
+                            <div
+                                style={{
+                                    marginTop: 10,
+                                    padding: "10px 12px",
+                                    borderRadius: 10,
+                                    background: p.bgAlt,
+                                    border: `1px solid ${p.divider}`,
+                                }}
+                            >
+                                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div style={{ fontSize: 13, fontWeight: 600, color: p.text }}>
+                                            {_t("qing|candidate_sync_all_title")}
+                                        </div>
+                                        <div style={{ fontSize: 11.5, color: p.textDim, marginTop: 2 }}>
+                                            {_t("qing|candidate_sync_add_hint")}
+                                        </div>
+                                    </div>
+                                    <Switch
+                                        checked={addAllScopes}
+                                        aria-label={_t("qing|candidate_sync_all_title")}
+                                        onChange={setAddAllScopes}
+                                    />
+                                </div>
+                                <div style={{ fontSize: 10.5, color: p.textDim, marginTop: 6, lineHeight: 1.45 }}>
+                                    {_t("qing|candidate_sync_add_note")}
+                                </div>
                             </div>
                             <div style={{ marginTop: 10 }}>
                                 <Button variant="primary" disabled={busy === "add"} onClick={() => void addOne()}>
@@ -1331,6 +1391,40 @@ export const ModelPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React.
                                                         inputStyle={inputStyle}
                                                         dangerColor={p.danger}
                                                     />
+                                                </div>
+                                            </div>
+                                            <div
+                                                style={{
+                                                    padding: "10px 12px",
+                                                    borderRadius: 10,
+                                                    background: p.bgAlt,
+                                                    border: `1px solid ${p.divider}`,
+                                                }}
+                                            >
+                                                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <div style={{ fontSize: 13, fontWeight: 600, color: p.text }}>
+                                                            {_t("qing|candidate_sync_all_title")}
+                                                        </div>
+                                                        <div style={{ fontSize: 11.5, color: p.textDim, marginTop: 2 }}>
+                                                            {editSyncHint(c)}
+                                                        </div>
+                                                    </div>
+                                                    <Switch
+                                                        checked={editAllScopes}
+                                                        aria-label={_t("qing|candidate_sync_all_title")}
+                                                        onChange={setEditAllScopes}
+                                                    />
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        fontSize: 10.5,
+                                                        color: p.textDim,
+                                                        marginTop: 6,
+                                                        lineHeight: 1.45,
+                                                    }}
+                                                >
+                                                    {_t("qing|candidate_sync_edit_note")}
                                                 </div>
                                             </div>
                                             <div style={{ display: "flex", gap: 8 }}>

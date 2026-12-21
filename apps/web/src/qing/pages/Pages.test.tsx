@@ -27,7 +27,7 @@ import { CredentialsPage } from "./CredentialsPage";
 import { PluginsPage } from "./PluginsPage";
 import { DeviceDataPage } from "./DeviceDataPage";
 import { PrivacyPage } from "./PrivacyPage";
-import { ServerPage } from "./ServerPage";
+import { diskSub, diskTitle, pickDisk, ServerPage } from "./ServerPage";
 import { UserTab } from "../../components/views/dialogs/UserTab";
 import { Action } from "../../dispatcher/actions";
 import dis from "../../dispatcher/dispatcher";
@@ -448,7 +448,7 @@ describe("Qing page workflows", () => {
                     base_url: "https://api.example/v1",
                     key_env: "MODEL_KEY",
                     reasoning_effort: "medium",
-                    scope: "persona",
+                    scope: "all",
                 },
                 "default",
             ),
@@ -703,7 +703,7 @@ describe("Qing page workflows", () => {
                     key_env: "MY_CUSTOM_KEY",
                     new_env_value: "sk-new-secret",
                     reasoning_effort: "medium",
-                    scope: "persona",
+                    scope: "all",
                 },
                 "default",
             ),
@@ -1001,5 +1001,121 @@ describe("Qing page workflows", () => {
         const select = (await screen.findByLabelText("选择 上下文压缩 模型")) as HTMLSelectElement;
         expect(select).toBeDisabled();
         expect(screen.getByText("暂无候选模型，请先在上方添加候选")).toBeVisible();
+    });
+
+    it("labels built-in plugins as shared across personas and refreshes installed plugins per persona", async () => {
+        vi.mocked(hub.agentPlugins).mockImplementation(async (persona) => {
+            if (persona === "other") {
+                return {
+                    items: [{ id: "builtin-mem", name: "内置记忆", kind: "builtin", enabled: true }],
+                };
+            }
+            return {
+                items: [
+                    { id: "p-inst", name: "扩展插件", kind: "installed", enabled: true },
+                    { id: "builtin-mem", name: "内置记忆", kind: "builtin", enabled: true },
+                ],
+            };
+        });
+
+        render(<PluginsPage />);
+        expect(await screen.findByText("内置 · 三人设共用 · 1")).toBeVisible();
+        expect(screen.getByText("已安装 · 办公 · 1")).toBeVisible();
+        expect(screen.getByText(/内置能力来自 hermes 本体，三人设共用同一份/)).toBeVisible();
+
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "other" } });
+        await waitFor(() => expect(hub.agentPlugins).toHaveBeenCalledWith("other"));
+        expect(await screen.findByText("已安装 · 其他 · 0")).toBeVisible();
+        expect(screen.getByText("其他 还没有装第三方插件")).toBeVisible();
+        expect(screen.getByText("内置 · 三人设共用 · 1")).toBeVisible();
+    });
+
+    it("selects system and data disks by role with largest-size tie-breaker and fallback formatting", () => {
+        const disks = [
+            { mount: "/boot/efi", role: "boot", size_gb: 1, used_gb: 0.1, bus: "NVMe", model: "EFI" },
+            { mount: "/", role: "system", size_gb: 256, used_gb: 48.2, bus: "NVMe", model: "Samsung 990" },
+            { mount: "/data-small", role: "data", size_gb: 500, used_gb: 100, bus: "SATA", model: "Small HDD" },
+            { mount: "/data", role: "data", size_gb: 2000, used_gb: 750.6, bus: "SATA", model: "WD Red" },
+        ];
+        const sys = pickDisk(disks, "system");
+        const data = pickDisk(disks, "data");
+        expect(sys?.mount).toBe("/");
+        expect(data?.mount).toBe("/data");
+        expect(diskTitle("系统盘", sys)).toBe("系统盘 · NVMe");
+        expect(diskTitle("数据盘", data)).toBe("数据盘 · SATA");
+        expect(diskSub(sys)).toBe("48 / 256 GB · Samsung 990");
+        expect(diskSub(data)).toBe("751 / 2000 GB · WD Red");
+
+        // Legacy disks without role fall back to mount point ("/" -> system, else data)
+        const legacy = [
+            { mount: "/", size_gb: 120, used_gb: 30 },
+            { mount: "/mnt/hdd", size_gb: 1000, used_gb: 200 },
+        ];
+        const legacySys = pickDisk(legacy, "system");
+        const legacyData = pickDisk(legacy, "data");
+        expect(legacySys?.mount).toBe("/");
+        expect(legacyData?.mount).toBe("/mnt/hdd");
+        // Empty bus / model degrade cleanly
+        expect(diskTitle("系统盘", legacySys)).toBe("系统盘");
+        expect(diskSub(legacySys)).toBe("30 / 120 GB");
+    });
+
+    it("supports sync-to-all-personas toggle on candidate create and edit", async () => {
+        vi.mocked(hub.agentBundle).mockResolvedValue({
+            model: {},
+            candidates: [
+                { key: "single", label: "单人设候选", model: "m1", base_url: "https://a.test/v1", scopes: ["default"] },
+                {
+                    key: "multi",
+                    label: "多人设候选",
+                    model: "m2",
+                    base_url: "https://b.test/v1",
+                    scopes: ["default", "other"],
+                },
+            ],
+        });
+
+        render(<ModelPage />);
+        await screen.findByText("单人设候选");
+
+        // Create defaults ON (scope="all"), toggling OFF sends scope="persona"
+        fireEvent.click(screen.getByRole("button", { name: "新增候选" }));
+        const addToggle = screen.getByRole("switch", { name: "同步到全部人设" });
+        expect(addToggle).toHaveAttribute("aria-checked", "true");
+        fireEvent.click(addToggle);
+        expect(addToggle).toHaveAttribute("aria-checked", "false");
+        fireEvent.change(screen.getByLabelText("标识 key"), { target: { value: "local_only" } });
+        fireEvent.change(screen.getByLabelText("模型"), { target: { value: "m3" } });
+        fireEvent.change(screen.getByLabelText("端点"), { target: { value: "https://c.test/v1" } });
+        fireEvent.click(screen.getByRole("button", { name: "加入候选池" }));
+        await waitFor(() =>
+            expect(hub.addCandidate).toHaveBeenCalledWith(
+                expect.objectContaining({ key: "local_only", scope: "persona" }),
+                "default",
+            ),
+        );
+
+        // Single-scope edit defaults OFF; turning ON submits scope="all"
+        const editButtons = screen.getAllByRole("button", { name: "编辑" });
+        fireEvent.click(editButtons[0]);
+        const editToggleSingle = screen.getByRole("switch", { name: "同步到全部人设" });
+        expect(editToggleSingle).toHaveAttribute("aria-checked", "false");
+        expect(screen.getByText("这条候选目前只在当前人设里；打开开关会把它写入全部人设")).toBeVisible();
+        fireEvent.click(editToggleSingle);
+        fireEvent.click(screen.getByRole("button", { name: "保存" }));
+        await waitFor(() =>
+            expect(hub.updateCandidate).toHaveBeenCalledWith("single", "default", expect.anything(), "all"),
+        );
+
+        // Multi-scope edit defaults ON and displays persona names
+        const editButtonsAfter = await screen.findAllByRole("button", { name: "编辑" });
+        fireEvent.click(editButtonsAfter[1]);
+        const editToggleMulti = screen.getByRole("switch", { name: "同步到全部人设" });
+        expect(editToggleMulti).toHaveAttribute("aria-checked", "true");
+        expect(screen.getByText("这条候选存在于 办公、其他；打开开关会同步到全部人设")).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "保存" }));
+        await waitFor(() =>
+            expect(hub.updateCandidate).toHaveBeenCalledWith("multi", "default", expect.anything(), "all"),
+        );
     });
 });

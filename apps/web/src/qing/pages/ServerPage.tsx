@@ -72,6 +72,45 @@ function rate(bps: number): string {
     return `${v} B/s`;
 }
 
+function diskSizeGb(d: any): number {
+    const n = Number(d?.size_gb ?? d?.total_gb ?? 0);
+    return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Pick the representative disk for a role ("system" | "data").
+ * When multiple disks share a role, prefer the largest capacity.
+ * Legacy entries without `role` fall back to mount point ("/" -> "system", else "data").
+ */
+export function pickDisk(disks: any[], role: "system" | "data"): any | null {
+    let best: any = null;
+    for (const d of disks) {
+        if (!d || typeof d !== "object") continue;
+        const raw = `${d.role ?? ""}`.trim();
+        const effective = raw || (`${d.mount ?? ""}` === "/" ? "system" : "data");
+        if (effective !== role) continue;
+        if (best === null || diskSizeGb(d) > diskSizeGb(best)) {
+            best = d;
+        }
+    }
+    return best;
+}
+
+/** Format disk title with bus type when available, e.g. "系统盘 · NVMe". */
+export function diskTitle(base: string, d: any): string {
+    const bus = `${d?.bus ?? ""}`.trim();
+    return bus ? `${base} · ${bus}` : base;
+}
+
+/** Format disk subtitle with used/total GB and model when available, e.g. "123 / 456 GB · Samsung". */
+export function diskSub(d: any): string {
+    const usedNum = Number(d?.used_gb ?? 0);
+    const used = (Number.isFinite(usedNum) ? usedNum : 0).toFixed(0);
+    const size = diskSizeGb(d).toFixed(0);
+    const model = `${d?.model ?? ""}`.trim();
+    return model ? `${used} / ${size} GB · ${model}` : `${used} / ${size} GB`;
+}
+
 /** 24 小时趋势：两条折线（CPU% / 内存%），纯 SVG，不引图表库 */
 const Trend: React.FC<{ points: any[] }> = ({ points }): React.ReactNode => {
     const p = palette();
@@ -212,6 +251,8 @@ export const ServerPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React
     const mem = data?.mem || {};
     const net = data?.net || {};
     const disks: any[] = Array.isArray(data?.disk) ? data.disk : [];
+    const sysDisk = pickDisk(disks, "system");
+    const dataDisk = pickDisk(disks, "data");
     const services: any[] = Array.isArray(data?.services) ? data.services : [];
     const temp = Number(cpu.temp_c || 0);
 
@@ -314,19 +355,25 @@ export const ServerPage: React.FC<{ onBack?: () => void }> = ({ onBack }): React
                     </div>
                 </Card>
 
-                {disks.length > 0 && (
+                {(sysDisk || dataDisk) && (
                     <Card style={{ marginBottom: 10 }}>
                         <div style={{ fontSize: 13, fontWeight: 600, color: p.text, marginBottom: 8 }}>
                             {_t("qing|text_de7b72a3")}
                         </div>
-                        {disks.map((d, i) => (
+                        {sysDisk && (
                             <Bar
-                                key={d.mount}
-                                pct={d.pct}
-                                label={`${d.mount === "/" ? _t("qing|text_ad69e660") : d.mount || "?"}（${d.fs || ""}）`}
-                                right={`${d.used_gb ?? "?"} / ${d.size_gb ?? "?"} GB`}
+                                pct={sysDisk.pct}
+                                label={diskTitle(_t("qing|text_ad69e660"), sysDisk)}
+                                right={diskSub(sysDisk)}
                             />
-                        ))}
+                        )}
+                        {dataDisk && (
+                            <Bar
+                                pct={dataDisk.pct}
+                                label={diskTitle(_t("qing|disk_data"), dataDisk)}
+                                right={diskSub(dataDisk)}
+                            />
+                        )}
                     </Card>
                 )}
 
